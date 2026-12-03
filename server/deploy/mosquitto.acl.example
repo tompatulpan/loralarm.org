@@ -1,0 +1,38 @@
+# Mosquitto ACL file for the LORA BOX (mosquitto.conf: acl_file <this path>).
+# Example skeleton for the multi-instance layout (server/deploy/multi-instance-plan.md §4):
+# one block per broker user; everything not listed is DENIED, so a house's user
+# cannot read another house's application traffic even if that house's own
+# --up-topic were misconfigured to application/+ (defence in depth is the code
+# layer; THIS file is the enforceable tenant boundary — plan §7).
+#
+# Preflight (plan §6, step P0) before adopting: print the running mosquitto
+# config (grep -v '^#' /etc/mosquitto/mosquitto.conf) and check
+#   1. no global `pattern` lines here grant every user more than intended
+#      (default patterns usually read/write $SYS and drains — review each);
+#   2. which other clients (ChirpStack, Node-RED, ...) use the `tomas` user:
+#      they currently inherit IT, so do NOT tighten tomas until the house's
+#      P2 uplink topic is verified — then decide whether the humans get their
+#      own user and tomas is narrowed to its two applications.
+#
+# Checking a user's view, on the lora box:
+#   mosquitto_sub -u stugen -P <pass> -t 'application/#' -v   # must stop after
+#       its own application's up events; receiving villa's topics = ACL hole.
+
+# --- legacy instance (villa): two applications on one user -------------------
+user tomas
+topic read application/<larm-app-id>/device/+/event/#
+topic write application/<larm-app-id>/device/+/command/down
+topic read application/<sublarm-app-id>/device/+/event/#
+topic write application/<sublarm-app-id>/device/+/command/down
+topic readwrite loralarm/down/#
+
+# --- template houses: one block per new house --------------------------------
+user stugen
+topic read application/<stugen-app-id>/device/+/event/#
+topic write application/<stugen-app-id>/device/+/command/down
+topic readwrite loralarm/stugen/down/#
+
+user hamn
+topic read application/<hamn-app-id>/device/+/event/#
+topic write application/<hamn-app-id>/device/+/command/down
+topic readwrite loralarm/hamn/down/#

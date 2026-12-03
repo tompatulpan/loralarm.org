@@ -1,0 +1,83 @@
+{
+  "_readme": [
+    "HOUSE: hamn — a minimal house: a boat club's harbour watch. Shows how small a",
+    "house can be: three devices, NO web_users (nobody logs into a PWA), no groups,",
+    "no custom profiles, no per-device notification credentials – one ntfy topic and",
+    "the club's Pushover carry everything, texts come mostly from the type defaults.",
+    "",
+    "Instance layout is the standard template (see stugen/devices.json _readme):",
+    "  loralarm@hamn.service · OS user loralarm-hamn · /etc/loralarm/hamn/… ·",
+    "  LORALARM_WEB_PORT (127.0.0.1, tunnel hostname hamn.<domain>) ·",
+    "  ChirpStack organisation + ONE application (LORALARM_CS_APP_HAMN) ·",
+    "  broker user hamn with its own ACL.",
+    "",
+    "WITHOUT PWA USERS: --web still serves the login page (nobody can log in until",
+    "web_users exist). For a device-only house like this, dropping '--web',",
+    "'--web-host', '--web-port', '--static' and VAPID from the unit is legitimate —",
+    "the MQTT, alarm and watchdog work is identical (multi-instance plan §4).",
+    "",
+    "pumpgrop in the well; brygga under the gangway; servicebod watches frost",
+    "(alarm at or below +1 C so the hut stays frost-free). Its settings rows are",
+    "deliberately omitted: this instance never pushes downlink settings either.",
+    "SECRETS: ${ENV} placeholders only; values live in hamn.env on the host."
+  ],
+  "defaults": {
+    "kind": "sensor",
+    "timezone": "Europe/Stockholm",
+    "watchdog_hours": 24,
+    "ntfy_topic": "hamnpiren",
+    "pushover_user": "${LORALARM_PUSHOVER_USER}",
+    "pushover_token": "${LORALARM_PUSHOVER_TOKEN}",
+    "notify_title": "Hamnpiren {name}",
+    "notify_fire": {
+      "temp_low": "❄️ FROST: {name} — {detail}",
+      "temp_high": "{label} på {name}: {detail}",
+      "battery_low": "🔋 {label} på {name}: {detail}",
+      "battery_empty": "🪫 {label} på {name}: {detail}",
+      "water_leak": "💧 VATTEN: {name} — {detail}",
+      "stale": "📡 {name}: {label} — {detail}"
+    },
+    "notify_clear": {
+      "temp_low": "Åter normalt: {name} ({detail})",
+      "temp_high": "Larm återställt: {label} på {name}",
+      "battery_low": "Batteriet utbytt: {name}",
+      "battery_empty": "Batteriet utbytt: {name}",
+      "water_leak": "Åter torrt: {name}",
+      "stale": "Kommunikationen med {name} är återupptagen"
+    }
+  },
+  "families": {
+    "Browan Water sensor": {
+      "watchdog_hours": 3,
+      "batt_full_v": 3.6,
+      "batt_warn_v": 3.4,
+      "batt_empty_v": 3.1
+    },
+    "RAK3172-BAT": {
+      "batt_full_v": 3.3,
+      "batt_warn_v": 2.8,
+      "batt_empty_v": 2.5
+    }
+  },
+  "devices": {
+    "e8e1e10008e8001": {
+      "name": "pumpgrop",
+      "family": "Browan Water sensor",
+      "application_id": "${LORALARM_CS_APP_HAMN}"
+    },
+    "e8e1e10008e8002": {
+      "name": "brygga",
+      "family": "Browan Water sensor",
+      "application_id": "${LORALARM_CS_APP_HAMN}",
+      "watchdog_hours": 6
+    },
+    "ac1f09fffe8e8003": {
+      "name": "servicebod",
+      "family": "RAK3172-BAT",
+      "application_id": "${LORALARM_CS_APP_HAMN}",
+      "watchdog_hours": 6,
+      "temp_alarm_min_c": 1.0,
+      "temp_alarm_hysteresis_c": 1.0
+    }
+  }
+}

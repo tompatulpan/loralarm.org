@@ -1,0 +1,139 @@
+{
+  "_readme": [
+    "HOUSE: stugen — a small organisation (stugföreningen) on its OWN loralarm",
+    "instance, the template layout from server/deploy/multi-instance-plan.md:",
+    "  systemd instance   loralarm@stugen.service (template unit loralarm@.service)",
+    "  OS user            loralarm-stugen (owns this house's files only)",
+    "  on the host        /etc/loralarm/stugen/devices.json  (repo master: this file)",
+    "                     /etc/loralarm/stugen.env          (template: stugen/env.example)",
+    "                     /etc/loralarm/stugen.mqttpass    (--pass-file)",
+    "                     /var/lib/loralarm/stugen/loralarm.db",
+    "  web port           LORALARM_WEB_PORT (env), bound to 127.0.0.1 behind the tunnel",
+    "  tunnel hostname    stugen.<domain> -> localhost:<port>",
+    "  ChirpStack         own organisation, ONE application (LORALARM_CS_APP_STUGEN),",
+    "                     gateway shared with the other houses",
+    "  broker             user stugen with its own ACL (server/deploy/mosquitto.acl.example)",
+    "",
+    "UNLIKE villa (server/houses/villa), this house does NOT keep a copy of the Pushover",
+    "secrets per device: house-level defaults define the org's channels and its own Swedish",
+    "text tone once. Only built-in device types are used — a house needs no custom profiles",
+    "unless it really has new hardware.",
+    "",
+    "GROUPS stuga/forradet subdivide the house in the PWA: pelle keeps an eye on the shed,",
+    "marit only the cabin; stugvard (admin) sees all of THIS house.",
+    "",
+    "SECRETS: ${ENV} placeholders only; values live in stugen.env on the host, never here.",
+    "frostvakt alarms at or below -2 C with 1 C hysteresis (drain the pipes before winter).",
+    "forradsdorr: alarm_window 21:00-07:00 — the shed door alarms only at night;",
+    "  a burglary at noon is silent on ntfy/Pushover but still logged and visible in the PWA."
+  ],
+  "web_users": [
+    {"name": "stugvard", "token": "${LORALARM_WEB_TOKEN_STUGVARD}", "role": "admin"},
+    {"name": "marit", "token": "${LORALARM_WEB_TOKEN_MARIT}", "role": "user", "groups": ["stuga"]},
+    {"name": "pelle", "token": "${LORALARM_WEB_TOKEN_PELLE}", "role": "user", "groups": ["stuga", "forradet"]}
+  ],
+  "defaults": {
+    "kind": "sensor",
+    "timezone": "Europe/Stockholm",
+    "watchdog_hours": 24,
+    "ntfy_topic": "stugen",
+    "pushover_user": "${LORALARM_PUSHOVER_USER}",
+    "pushover_token": "${LORALARM_PUSHOVER_TOKEN}",
+    "notify_title": "Stugföreningen {name}",
+    "notify_fire": {
+      "temp_low": "❄️ {name}: {label} — {detail}",
+      "temp_high": "🌡️ {name}: {label} — {detail}",
+      "battery_low": "🔋 {name}: {label} — {detail}",
+      "battery_empty": "🪫 {name}: {label} — {detail}",
+      "motion": "🚨 RÖRELSE i stugan: {name}",
+      "circuit": "🔌 {name}: {label} — {detail}",
+      "tilt": "⚠️ {name}: {label} — {detail}",
+      "door": "🚪 {name}: {detail}",
+      "water_leak": "💧 VATTENLÄCKA i {name}",
+      "button": "🆘 Paniklarm från {name}",
+      "stale": "📡 {name}: {label} — {detail}"
+    },
+    "notify_clear": {
+      "temp_low": "Åter normalt: {name} ({detail})",
+      "temp_high": "Åter normalt: {name} ({detail})",
+      "battery_low": "Batteriet utbytt i {name}",
+      "battery_empty": "Batteriet utbytt i {name}",
+      "motion": "Larmet återställt: rörelse i stugan",
+      "circuit": "Larmet återställt: {name}",
+      "tilt": "Larmet återställt: {name}",
+      "door": "Dörren {name} är åter stängd",
+      "water_leak": "Larmet återställt: {name} är torr",
+      "stale": "Kommunikationen med {name} är återupptagen"
+    }
+  },
+  "families": {
+    "RAK3172-BAT": {
+      "batt_full_v": 3.3,
+      "batt_warn_v": 2.8,
+      "batt_empty_v": 2.5
+    },
+    "RAK4631": {
+      "circuit_hold_s": 30,
+      "batt_full_v": 4.2,
+      "batt_warn_v": 3.5,
+      "batt_empty_v": 3.2
+    },
+    "Dragino Switch LDS02": {
+      "watchdog_hours": 12,
+      "batt_full_v": 3.0,
+      "batt_warn_v": 2.5,
+      "batt_empty_v": 2.2
+    },
+    "Browan Water sensor": {
+      "watchdog_hours": 3,
+      "batt_full_v": 3.6,
+      "batt_warn_v": 3.4,
+      "batt_empty_v": 3.1
+    }
+  },
+  "devices": {
+    "ac1f09fffe77aa01": {
+      "name": "frostvakt",
+      "family": "RAK3172-BAT",
+      "group": "stuga",
+      "application_id": "${LORALARM_CS_APP_STUGEN}",
+      "ntfy_topic": "stugen-frost",
+      "watchdog_hours": 6,
+      "temp_alarm_min_c": -2.0,
+      "temp_alarm_hysteresis_c": 1.0
+    },
+    "ac1f09fffe77aa02": {
+      "name": "rorelse-stuga",
+      "family": "RAK4631",
+      "group": "stuga",
+      "application_id": "${LORALARM_CS_APP_STUGEN}",
+      "watchdog_hours": 12,
+      "motion_mode": "event",
+      "motion_min_detections": 2,
+      "circuit_mode": "event",
+      "threshold": 8,
+      "frequency": 10,
+      "duration": 1
+    },
+    "a84041a5d77bb01": {
+      "name": "forradsdorr",
+      "family": "Dragino Switch LDS02",
+      "group": "forradet",
+      "application_id": "${LORALARM_CS_APP_STUGEN}",
+      "ntfy_topic": "stugen-forrad",
+      "alarm_window": "21:00-07:00"
+    },
+    "e8e1e100077cc01": {
+      "name": "vatten-disk",
+      "family": "Browan Water sensor",
+      "group": "stuga",
+      "application_id": "${LORALARM_CS_APP_STUGEN}"
+    },
+    "24e124775d77dd01": {
+      "name": "panikknapp",
+      "family": "Smart Button [Milesight]",
+      "group": "stuga",
+      "application_id": "${LORALARM_CS_APP_STUGEN}"
+    }
+  }
+}
