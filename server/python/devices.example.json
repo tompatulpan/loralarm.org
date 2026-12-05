@@ -34,6 +34,11 @@
     "Several recipients per device are not available yet (planned).",
     "PWA Web Push (VAPID) is NOT configured here: one keypair per server, a secret like Pushover — set",
     "   LORALARM_VAPID_PRIVATE_KEY (+ LORALARM_VAPID_SUB) in the env file; users subscribe in the PWA.",
+    "\"gateways\": the LoRa gateways to watch, keyed by the id ChirpStack publishes (second level of",
+    "   gateway/<id>/...). They are not devices: a lost gateway is ONE alert to the admins (ntfy topic from",
+    "   defaults + Web Push to admin accounts) and pauses the device watchdog, instead of alarming every user",
+    "   about every sensor behind it. A listed gateway that never reports alarms after --gateway-stale.",
+    "   See README \"Gateway surveillance\".",
     "Temperature alarms: temp_alarm_min_c (alarm at or below), temp_alarm_max_c (alarm at or above; unset = off),",
     "   temp_alarm_hysteresis_c (applies to both limits: the alarm clears only this many degrees back inside the limit).",
     "Battery alarms: batt_full_v / batt_warn_v / batt_empty_v set the percent scale and the low/empty thresholds;",
@@ -70,6 +75,10 @@
     {"name": "anna", "token": "${LORALARM_WEB_TOKEN_ANNA}", "role": "admin"},
     {"name": "bosse", "token": "${LORALARM_WEB_TOKEN_BOSSE}", "role": "user", "groups": ["villa", "garage"]}
   ],
+  "gateways": {
+    "a84041ffff1a2b3c": {"name": "Basenhet"},
+    "a84041ffff9e8f10": {"name": "Garage", "stale_s": 3600}
+  },
   "defaults": {
     "kind": "sensor",
     "timezone": "Europe/Stockholm",

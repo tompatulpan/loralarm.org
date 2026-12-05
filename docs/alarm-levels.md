@@ -35,6 +35,14 @@ Reference for the **severity** of every alarm kind (the PWA currently mirrors it
 |---|---|---|
 | `battery_low` | battery below the warning threshold — still working, plan maintenance | `batt_warn_v` (+`batt_alarm_hysteresis_v`) |
 | `button_battery` | percentage battery (Milesight) below the threshold | `batt_low_pct` (default 20) |
+| `gateway` | a gateway sends no heartbeat — everything behind it is unreachable for now | `gateways{}` in `devices.json`, `--gateway-stale` (default 900 s), reminder every `--gateway-remind` (default 12 h) |
+
+`gateway` is not a device kind and has no fleet row: it is reported to the
+**admins only** (ntfy/Pushover plus Web Push to admin accounts, amber banner on
+the fleet view, repeated while it lasts), and while it is active the device
+watchdog is paused — the sensors behind the gateway are silenced by the network,
+so they are **not** reported as `stale`, which would page every user about every
+sensor. See `server/python/README.md`, "Gateway surveillance".
 
 Note: `battery_empty` and `battery_shutdown` are **alarms** (red), not
 warnings — the device stops supervising. `battery_low`/`batt_warn_v` is the

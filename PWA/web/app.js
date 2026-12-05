@@ -42,6 +42,7 @@ function rowSeverity(d) {
 let ME = null;            // {name, role}
 let DEVICES = [];         // GET /api/devices
 let STATE = { ok: true, alarms: [], recent: [] };   // GET /api/state
+let GATEWAYS = [];        // GET /api/gateways (admins only; [] for users)
 let WEBPUSH_ON = null;    // server has a VAPID key (null = not known yet)
 let PUSH_ERROR = '';      // why the last enable attempt failed (shown in settings)
 let LAST_OK = 0;          // ms timestamp of the last successful refresh
@@ -240,19 +241,30 @@ function renderBanners(el) {
   if (SWIPE_DRAGGING) return;           // a poll must not replace the row under the finger
   const host = $(el);
   const recent = STATE.recent || [];
-  if (!STATE.alarms.length && !recent.length) {
+  // en tappad gateway är adminens besked (gateways.py), inte enhetens: enheterna
+  // bakom den visas som tysta, aldrig som "ingen kontakt". Bara på översikten.
+  const gws = el === '#banners' ? gatewayBanners() : [];
+  if (!STATE.alarms.length && !recent.length && !gws.length) {
     host.innerHTML = isStale() ? '' : `<div class="banner ok"><div class="dot"></div>
       <div><div class="t">Inga aktiva larm</div><div class="d">Alla enheter är tysta</div></div></div>`;
     return;
   }
   const rows = [
+    ...gws,
     // nivåsorterat (docs/alarm-levels.md): röda larm före bärnstensvarningar
     ...[...STATE.alarms]
       .sort((x, y) => (WARN_KINDS.has(x.kind) ? 1 : 0) - (WARN_KINDS.has(y.kind) ? 1 : 0))
       .map((a) => ({ a, cls: WARN_KINDS.has(a.kind) ? 'warn' : '', when: '' })),
     ...recent.map((a) => ({ a, cls: WARN_KINDS.has(a.kind) ? 'recent warn' : 'recent', when: ` · ${esc(relTime(a.ts))}` })),
   ];
-  host.innerHTML = rows.map(({ a, cls, when }) => `
+  host.innerHTML = rows.map(({ a, cls, when, gw }) => gw ? `
+    <div class="banner warn">
+      <div class="dot"></div>
+      <div>
+        <div class="t">Gateway utan kontakt: ${esc(a.name)}</div>
+        <div class="d">${esc(a.detail)}</div>
+      </div>
+    </div>` : `
     <div class="swipe">
       <button class="swipe-del" type="button" aria-label="Ta bort larmet">Ta bort</button>
       <div class="banner swipe-item${cls ? ' ' + cls : ''}${SWIPE_OPEN === bannerKey(a) ? ' open' : ''}">
@@ -263,7 +275,25 @@ function renderBanners(el) {
         </div>
       </div>
     </div>`).join('');
-  host.querySelectorAll('.swipe').forEach((row, i) => wireSwipe(row, rows[i].a));
+  // gateway-raderna går inte att svepa bort (de hör inte till en enhet)
+  const swipeRows = rows.filter((r) => !r.gw);
+  host.querySelectorAll('.swipe').forEach((row, i) => wireSwipe(row, swipeRows[i].a));
+}
+
+// GET /api/gateways (endast admin): den bevakning som ersätter enhetens
+// "ingen kontakt" när det är basenheten som är borta
+function gatewayBanners() {
+  return (GATEWAYS || []).filter((g) => g.lost).map((g) => {
+    const age = relAge(new Date(Date.now() - (g.silent_s || 0) * 1000).toISOString());
+    const since = g.last_seen
+      ? `ingen gateway-händelse på ${age.text}`
+      : `ingen gateway-händelse sedan starten (${age.text})`;
+    return {
+      gw: true,
+      a: { dev_eui: g.id, name: g.name || g.id,
+           detail: `${since} — enheterna bakom den kan inte höras` },
+    };
+  });
 }
 
 function wireSwipe(row, a) {
@@ -714,6 +744,7 @@ async function logout() {
   }
   ME = null;
   DEVICES = [];
+  GATEWAYS = [];
   STATE = { ok: true, alarms: [], recent: [] };
   location.hash = '#/login';
   showLogin();
@@ -726,6 +757,12 @@ async function refresh() {
   DEVICES = dev.devices;
   WEBPUSH_ON = dev.webpush;
   STATE = st;
+  // gateway-bevakningen är adminens: en användare ska aldrig se den (och en
+  // äldre server utan /api/gateways får inte fälla hela uppdateringen)
+  GATEWAYS = [];
+  if (ME && ME.role === 'admin') {
+    try { GATEWAYS = (await api('/api/gateways')).gateways || []; } catch (_) { /* äldre server */ }
+  }
   LAST_OK = Date.now();
   FAILS = 0;
 }

@@ -53,6 +53,10 @@ DEFAULT_TEXT: dict[str, tuple[str, str]] = {
                      "✔️ Tiltlarm återställt: {name} — {detail}"),
     "stale":         ("📵 INGEN KONTAKT: {name} — {detail}",
                       "✔️ Kommunikationen med {name} är återupptagen"),
+    # gateway surveillance (gateways.py): the admins are told that the gateway
+    # behind the sensors is gone, instead of every user being told per sensor
+    "gateway":       ("📡 GATEWAY UTAN KONTAKT: {name} — {detail}",
+                      "✔️ Gateway {name} rapporterar igen — {detail}"),
     # PWA arm/disarm audit notification: active=True means "larm på" again
     "armed":         ("🛡️ LARM PÅ: {name} — {detail}",
                       "🛡️ LARM AV: {name} — {detail}"),

@@ -209,13 +209,16 @@ class WebPushWorker:
             return
         cfg = job["cfg"]
         try:
-            user_ids = self.event_log.subscribers(cfg.dev_eui, cfg.group)
+            # an admin-only alarm (a lost gateway) concerns the installation, not
+            # a device: it is pushed to the admins, never to the device's users
+            user_ids = (self.event_log.admins() if cfg.notify_admins_only
+                        else self.event_log.subscribers(cfg.dev_eui, cfg.group))
         except Exception:
             log.exception("could not resolve subscribers for %s", cfg.dev_eui)
             return
         if not user_ids:
-            log.warning("device %s (%s) has no followers; alarm not pushed",
-                        cfg.name, cfg.dev_eui)
+            log.warning("%s (%s) has no %s; alarm not pushed", cfg.name, cfg.dev_eui,
+                        "admin with push" if cfg.notify_admins_only else "followers")
         try:
             endpoints = self.event_log.endpoints_for_users(user_ids)
         except Exception:

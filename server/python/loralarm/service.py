@@ -31,12 +31,14 @@ from typing import Any
 
 from . import mqttclient
 from .actions import ActionSet, replaces_pulse
-from .alarms import AlarmState
+from .alarms import AlarmKind, AlarmState, format_duration
 from .config import Config, DeviceConfig
 from .downlink import (DEFAULT_DL_TOPIC, Downlink, DownlinkSender, desired_frames,
                        parse_command_message, wire_to_hz)
 from .event import Uplink
 from .events import EventLog, utc_now
+from .gateways import (GATEWAY_REMIND_S, GATEWAY_STALE_S, GATEWAY_TOPICS, GatewayTracker,
+                       gateway_id_from_topic)
 from .notify import Notifier
 from .profiles import GENERIC
 from .registry import Registry
@@ -117,7 +119,10 @@ class Engine:
 
     def __init__(self, config: Config, event_log: EventLog | None = None,
                  notifier: Notifier | None = None, config_path: str | Path | None = None,
-                 downlink_sender: DownlinkSender | None = None, dl_topic: str = ""):
+                 downlink_sender: DownlinkSender | None = None, dl_topic: str = "",
+                 gateway_stale_s: float = GATEWAY_STALE_S,
+                 gateway_remind_s: float = GATEWAY_REMIND_S,
+                 gateway_watch: bool = True):
         self.config = config
         self.event_log = event_log
         self.notifier = notifier
@@ -149,6 +154,17 @@ class Engine:
         # invalidated directly on PUT, the TTL only bounds a later split into a
         # second process (PWA design §12)
         self._armed_cache: dict[str, tuple[float, bool]] = {}
+        # gateway surveillance (gateways.py): a lost gateway must not alarm every
+        # user about "no contact" with every sensor behind it — the admins are
+        # told about the gateway, and the device watchdog pauses meanwhile
+        # gateway_watch=False (no gateway topic subscribed): nothing can ever be
+        # heard, so the configured gateways must not be tracked — they would all
+        # be declared lost and pause the device watchdog for good
+        self._gateway_watch = gateway_watch
+        self.gateways = GatewayTracker(gateway_stale_s, remind_s=gateway_remind_s)
+        self.gateways.configure(config.gateways if gateway_watch else {})
+        self._broker_connected = True
+        self._blind_since: datetime | None = None   # start of the interval without uplinks
         self._lock = threading.Lock()
 
     @property
@@ -206,6 +222,11 @@ class Engine:
             return
         log.info("reloaded config from %s", self.config_path)
         seed_web_users(self.event_log, self.config)
+        for retired in self.gateways.configure(
+                self.config.gateways if self._gateway_watch else {}):
+            # a gateway retired while it was lost must not disappear silently;
+            # it is not "back", so the admins are not told — it is logged
+            self._emit_gateway(retired, utc_now(), notify=False)
         self._dl_bad.clear()
         self._warned_windows.clear()
         self._dl_sent.clear()
@@ -341,12 +362,13 @@ class Engine:
             now = utc_now()
             self._maybe_reload_config()
             self._rearm_expired_snoozes(now)
+            blind = self._track_uplink_sources(now)
             for dev_eui, (old_cfg, state) in list(self.devices.items()):
                 # re-resolve so reloaded thresholds apply and seeded devices
                 # pick up their family defaults once the profile is known
                 cfg = self.config.for_event(dev_eui, old_cfg.name, old_cfg.family)
                 self.devices[dev_eui] = (cfg, state)
-                for t in state.watchdog(cfg, now):
+                for t in state.watchdog(cfg, now, blind=blind):
                     print(f"{now:%Y-%m-%d %H:%M:%S} {cfg.name:<10} watchdog "
                           f">>> {self.registry.label_for(t.kind)}: {'LARM' if t.active else 'återställt'} — {t.detail}",
                           flush=True)
@@ -356,6 +378,134 @@ class Engine:
                 state.suppressed.intersection_update(state.active)
                 self._persist(dev_eui, state)
         return alarmed
+
+    # ---- gateway surveillance (gateways.py): one alarm for the admins instead
+    # of a lost-connection alarm for every sensor behind a dead gateway ----
+
+    def set_broker_connected(self, connected: bool) -> None:
+        """paho's on_connect/on_disconnect: with the broker link down no uplink
+        can arrive either, so the device watchdog pauses just like it does for a
+        lost gateway (see _track_uplink_sources). Called on the paho thread."""
+        with self._lock:
+            if connected == self._broker_connected:
+                return
+            self._broker_connected = bool(connected)
+            if connected:
+                # the window in which nothing could arrive is over now — not at
+                # the next watchdog tick, up to 300 s later
+                if not self.gateways.any_lost():
+                    self._end_blind_window(utc_now())
+                return
+            # the blind interval starts now, not at the next tick: the watchdog
+            # would otherwise count it as device silence
+            if self._blind_since is None:
+                self._blind_since = utc_now()
+            log.warning("broker link down: no uplinks can arrive; the device watchdog "
+                        "is paused until the link is back")
+
+    def on_gateway_message(self, msg) -> None:
+        """MQTT callback for the gateway heartbeat topics (`gateway/<id>/...`):
+        every message proves that gateway is alive. Never raises — it runs on the
+        paho network thread."""
+        topic = getattr(msg, "topic", "")
+        try:
+            gw_id = gateway_id_from_topic(topic)
+            if not gw_id:
+                return
+            with self._lock:
+                now = utc_now()
+                transition = self.gateways.seen(gw_id, now)
+                if transition is not None:
+                    self._emit_gateway(transition, now)
+                    if self._broker_connected and not self.gateways.any_lost():
+                        self._end_blind_window(now)     # the last lost gateway is back
+        except Exception:
+            log.exception("could not track the gateway heartbeat on %r", topic)
+
+    def gateway_snapshot(self) -> list[dict[str, Any]]:
+        """Lock-protected copy of the gateway state for the web API (admins)."""
+        with self._lock:
+            return self.gateways.snapshot()
+
+    def _track_uplink_sources(self, now: datetime) -> bool:
+        """Tick the gateway tracker, tell the admins about losses and recoveries,
+        and return whether uplinks can arrive at all right now. Whatever happened
+        while they could not is not the devices' fault: when it clears, every
+        device's silence count skips that window. Call with the lock held (the
+        notifier only enqueues)."""
+        was_blind = self._blind_since is not None
+        # no link = nothing can be heard, so nothing may be declared lost either:
+        # a broker outage would otherwise report every gateway as lost and "back"
+        if self._broker_connected:
+            for t in self.gateways.tick(now):
+                self._emit_gateway(t, now)
+                if t.active and t.since is not None:
+                    # the silence started when the heartbeat should have arrived,
+                    # not when this tick noticed it
+                    self._blind_since = t.since if self._blind_since is None \
+                        else min(self._blind_since, t.since)
+        blind = not self._broker_connected or self.gateways.any_lost()
+        if blind:
+            if not was_blind:
+                self._blind_since = self._blind_since or now
+                log.warning("no uplinks can arrive (%s); the device watchdog is paused",
+                            self._blind_reason())
+            return True
+        self._end_blind_window(now)
+        return False
+
+    def _end_blind_window(self, now: datetime) -> None:
+        """Uplinks can arrive again: the window [blind_since, now] must not count
+        as device silence, and it must not count as gateway silence either — after
+        a broker outage every gateway would otherwise be reported as lost on the
+        first tick. Both keep their honest `last_seen`; only the silence
+        references move. Call with the lock held."""
+        start, self._blind_since = self._blind_since, None
+        if start is None:
+            return
+        if now <= start:
+            return                      # noticed and cleared within one tick
+        for _dev_eui, (_cfg, state) in self.devices.items():
+            state.shift_blind_window(start, now)
+        self.gateways.shift_blind_window(start, now)
+        log.info("uplinks can arrive again; the device watchdog resumed after %s",
+                 format_duration(now - start))
+
+    def _blind_reason(self) -> str:
+        """Why no uplink can arrive right now, for a log line ('' = it can)."""
+        parts = [f"gateway {gw_id} lost" for gw_id in sorted(self.gateways.lost())]
+        if not self._broker_connected:
+            parts.append("broker link down")
+        return ", ".join(parts)
+
+    def _gateway_cfg(self, gateway_id: str) -> DeviceConfig:
+        """A pseudo device for the notification path of a gateway: `defaults` in
+        the config gives it the admin channels (ntfy topic, Pushover) and it is
+        marked admin-only, so the users behind the gateway are not paged."""
+        gw = self.gateways.get(gateway_id)
+        name = (gw.name if gw else "") or gateway_id
+        cfg = self.config.for_event(gateway_id, name, "")
+        cfg.name = name
+        cfg.notify_admins_only = True
+        return cfg
+
+    def _emit_gateway(self, t, now: datetime, notify: bool = True) -> None:
+        """Log a gateway's loss/recovery/reminder and notify the admins. Call with
+        the lock held; each step is isolated, a DB or queue problem must not stop
+        the rest. `notify=False` logs only (a gateway retired from the config is
+        not "back")."""
+        cfg = self._gateway_cfg(t.gateway_id)
+        label = self.registry.label_for(AlarmKind.GATEWAY)
+        print(f"{now:%Y-%m-%d %H:%M:%S} {cfg.name:<10} gateway "
+              f">>> {label}: {'LARM' if t.active else 'återställt'} — {t.detail}", flush=True)
+        event_id = self._log_event(now, t.gateway_id, cfg.name, AlarmKind.GATEWAY.value,
+                                   t.active, t.detail)
+        if self.notifier and notify:
+            try:
+                self.notifier.notify(cfg, AlarmKind.GATEWAY.value, t.active, t.detail,
+                                     registry=self.registry, event_id=event_id)
+            except Exception:
+                log.exception("enqueue gateway notification failed for %s", t.gateway_id)
 
     # ---- downlinks (spec §7.4) ----
 
@@ -818,6 +968,21 @@ def main() -> int:
                          "'<topic>/<devEui-or-name>' with a JSON payload "
                          '({"threshold":16,"frequency":50} or {"port":6,"value":"002"}); '
                          "default loralarm/down/+; pass '' to disable downlinks")
+    ap.add_argument("--gateway-topic",
+                    default=os.environ.get("LORALARM_GATEWAY_TOPIC", ",".join(GATEWAY_TOPICS)),
+                    help="MQTT topic(s) where the gateway bridge reports its stats, "
+                         "comma-separated; every message counts as that gateway's heartbeat "
+                         "(default %(default)s — ChirpStack v4 and v3; the id is the topic's "
+                         "second level). Pass '' to disable gateway surveillance")
+    ap.add_argument("--gateway-stale", type=float,
+                    default=float(os.environ.get("LORALARM_GATEWAY_STALE", GATEWAY_STALE_S)),
+                    help="seconds without a gateway heartbeat that count as a lost gateway "
+                         "(default %(default)s, must be > 0); while a gateway is lost the "
+                         "device watchdog pauses, so users are not alarmed about the silence")
+    ap.add_argument("--gateway-remind", type=float,
+                    default=float(os.environ.get("LORALARM_GATEWAY_REMIND", GATEWAY_REMIND_S)),
+                    help="seconds between repeated alerts about a gateway that stays lost "
+                         "(default %(default)s); 0 disables the reminder")
     ap.add_argument("--web", action="store_true",
                     help="enable the web layer: Web Push channel on its own worker plus the "
                          "FastAPI/PWA app in a uvicorn thread on --web-host:--web-port "
@@ -844,6 +1009,11 @@ def main() -> int:
     if not args.ntfy_url:
         ap.error("--ntfy-url (or LORALARM_NTFY_URL) is required — "
                  "do not use the public ntfy.sh with guessable topics")
+    # 0 or a negative threshold would make every gateway lost on the first tick
+    if not args.gateway_stale > 0:
+        ap.error(f"--gateway-stale must be > 0 seconds (got {args.gateway_stale})")
+    if args.gateway_remind < 0:
+        ap.error(f"--gateway-remind must not be negative (got {args.gateway_remind})")
     password = _resolve_password(args)
 
     try:
@@ -868,7 +1038,10 @@ def main() -> int:
     notifier = Notifier(ntfy_url=args.ntfy_url, dry_run=args.dry_run,
                         ntfy_token=args.ntfy_token, webpush=webpush)
     dl_topic = args.dl_topic or ""
-    engine = Engine(config, event_log, notifier, config_path=args.config, dl_topic=dl_topic)
+    gateway_topics = [t.strip() for t in (args.gateway_topic or "").split(",") if t.strip()]
+    engine = Engine(config, event_log, notifier, config_path=args.config, dl_topic=dl_topic,
+                    gateway_stale_s=args.gateway_stale, gateway_remind_s=args.gateway_remind,
+                    gateway_watch=bool(gateway_topics))
     engine.seed()
     notifier.start()
     web_server = None
@@ -880,12 +1053,21 @@ def main() -> int:
         web_server.start()
         log.info("web app listening on %s:%d", args.web_host, args.web_port)
 
+    subscriptions = [(topic, engine.on_gateway_message) for topic in gateway_topics]
+    if dl_topic:
+        subscriptions.append((dl_topic, engine.on_dl_command))
+    if gateway_topics:
+        log.info("gateway surveillance on %s: %d configured gateway(s), lost after %.0f s "
+                 "without a heartbeat", ", ".join(gateway_topics),
+                 len(config.gateways), args.gateway_stale)
     client = mqttclient.make_client(
         args.mqtt, args.port, args.user, password,
         on_uplink=lambda msg: engine.on_uplink(Uplink.from_json(msg.payload)),
         tls=args.tls,
         client_id=args.client_id, persistent=True,
-        extra_subscriptions=[(dl_topic, engine.on_dl_command)] if dl_topic else (),
+        on_connect=lambda reason_code: engine.set_broker_connected(reason_code == 0),
+        on_disconnect=lambda _reason_code: engine.set_broker_connected(False),
+        extra_subscriptions=tuple(subscriptions),
     )
     if dl_topic:
         # the engine publishes downlinks through the same broker connection

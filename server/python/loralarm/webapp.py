@@ -342,6 +342,14 @@ def create_app(engine: Engine, event_log: EventLog, webpush: Any = None,
         recent.sort(key=lambda a: a["ts"], reverse=True)
         return {"ok": not alarms, "alarms": alarms, "recent": recent}
 
+    @app.get("/api/gateways")
+    def gateways(user: dict = Depends(_guard)):
+        """Gateway surveillance (gateways.py) is the admins' business: a lost
+        gateway is never pushed to the users, and a user cannot act on it."""
+        if user.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="admins only")
+        return {"gateways": engine.gateway_snapshot()}
+
     # ---- swipe-away dismissal of the alarm banners (PWA "sweep left to
     # delete"): per user and per (device, kind), until an alarm fires again ----
 

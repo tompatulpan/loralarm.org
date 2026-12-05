@@ -115,11 +115,30 @@ class DeviceConfig:
     # PWA visibility: members of this group (and admins) see the device in the web
     # app and get its pushes; "" = visible to everyone. Assigned by the admin here.
     group: str = ""
+    # Web Push for this alarm only goes to the admins, never to the users of the
+    # device's group. Used by the gateway surveillance (no user is affected by a
+    # lost gateway, so no user is paged for it) and available per device.
+    notify_admins_only: bool = False
     # notification texts: {name} {detail} {label} are substituted; keys are
     # alarm kinds (temp_low, temp_high, battery_low, battery_empty, motion, circuit, tilt, stale)
     notify_title: str = "loralarm {name}"
     notify_fire: dict[str, str] = field(default_factory=dict)
     notify_clear: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class GatewayConfig:
+    """One LoRa gateway, keyed by the id ChirpStack publishes (`gateway/<id>/...`).
+
+    Configuring a gateway is what makes it visible before it has ever reported:
+    a gateway that is silent from the start alarms after `stale_s`. A gateway
+    that is not listed is still tracked as soon as it reports, it just has no
+    name and uses the service default threshold.
+    """
+    gateway_id: str
+    name: str = ""
+    stale_s: float = 0.0                # heartbeat silence that counts as lost;
+                                        # 0 = the service's --gateway-stale default
 
 
 # expected type per DeviceConfig field, for config validation
@@ -138,6 +157,7 @@ _FIELD_TYPES: dict[str, tuple[type, ...]] = {
     "threshold": (int,), "frequency": (int, str), "duration": (int,),
     "ntfy_topic": (str,),
     "pushover_user": (str,), "pushover_token": (str,), "group": (str,),
+    "notify_admins_only": (bool,),
     "notify_title": (str,), "notify_fire": (dict,), "notify_clear": (dict,),
     "params": (dict,), "actions": (list,),
 }
@@ -152,6 +172,10 @@ def _valid_type(key: str, value: Any) -> bool:
     if key == "actions":
         return isinstance(value, list) and all(isinstance(a, dict) for a in value)
     return isinstance(value, expected)
+
+
+# expected type per GatewayConfig field (see Config._parse_gateways)
+_GATEWAY_FIELDS: dict[str, tuple[type, ...]] = {"name": (str,), "stale_s": (int, float)}
 
 
 def _type_names(types: tuple[type, ...]) -> str:
@@ -184,6 +208,10 @@ class Config:
         # "token": "${ENV}", "role": "admin"|"user"}]}; seeded into SQLite at
         # startup and on every hot reload — config stays the source of truth
         self.web_users = self._parse_web_users(data.get("web_users", []))
+        # LoRa gateways the service keeps an eye on (top level): the loss of a
+        # gateway must not turn into a "no contact" alarm for every sensor
+        # behind it — the admin is told about the gateway instead
+        self.gateways = self._parse_gateways(data.get("gateways", {}))
         self._warn_unknown("defaults", self.defaults)
         for fam, fvals in data.get("families", {}).items():
             self._warn_unknown(f"families.{fam}", fvals)
@@ -232,6 +260,40 @@ class Config:
             tokens.add(token)
             users.append({"name": name, "token": token, "role": role, "groups": groups})
         return users
+
+    @staticmethod
+    def _parse_gateways(raw: Any) -> dict[str, GatewayConfig]:
+        """`gateways` section: id -> {name, stale_s}. A bad entry is skipped with
+        a warning, never fatal — the alarm path must not stop because of a typo.
+        An unlisted gateway is still tracked once it reports."""
+        gateways: dict[str, GatewayConfig] = {}
+        if not isinstance(raw, dict):
+            if raw:
+                log.warning("config gateways: expected an object keyed by gateway id; ignored")
+            return gateways
+        for key, entry in raw.items():
+            gw_id = str(key).strip().lower()
+            if not gw_id:
+                continue
+            if not isinstance(entry, dict):
+                log.warning("config gateways.%s: expected an object such as "
+                            "{\"name\": \"Basenhet\"}; ignored", gw_id)
+                continue
+            values: dict[str, Any] = {}
+            for k, v in entry.items():
+                if k not in _GATEWAY_FIELDS:
+                    log.warning("config gateways.%s: unknown key %r ignored (typo?)", gw_id, k)
+                elif isinstance(v, bool) or not isinstance(v, _GATEWAY_FIELDS[k]):
+                    log.warning("config gateways.%s: key %r should be %s, got %r; ignoring it",
+                                gw_id, k, _type_names(_GATEWAY_FIELDS[k]), v)
+                elif k == "stale_s" and v <= 0:
+                    # 0/negative would make the gateway lost on the first tick
+                    log.warning("config gateways.%s: stale_s must be > 0 seconds, got %r; "
+                                "using the service default instead", gw_id, v)
+                else:
+                    values[k] = v
+            gateways[gw_id] = GatewayConfig(gateway_id=gw_id, **values)
+        return gateways
 
     @staticmethod
     def _warn_unknown(where: str, section: dict[str, Any]) -> None:

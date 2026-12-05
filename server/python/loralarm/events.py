@@ -274,6 +274,13 @@ class EventLog:
         return [r[0] for r in rows
                 if can_access({"role": r[1], "groups": _groups(r[2])}, group)]
 
+    def admins(self) -> list[int]:
+        """Enabled admins: the recipients of an alarm that is not about a device
+        (a lost gateway — see config.DeviceConfig.notify_admins_only)."""
+        with self._lock:
+            return [r[0] for r in self._conn.execute(
+                "SELECT id FROM users WHERE disabled = 0 AND role = 'admin' ORDER BY id")]
+
     def endpoints_for_users(self, user_ids: list[int]) -> list[dict[str, Any]]:
         if not user_ids:
             return []

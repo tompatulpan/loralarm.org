@@ -88,6 +88,28 @@ class WebPushWorkerTest(unittest.TestCase):
             "select event_id, endpoint_id, status from webpush_log").fetchall()
         self.assertEqual(rows, [(None, e1, "sent")])
 
+    def test_an_admin_only_alarm_never_reaches_the_users_of_the_device(self):
+        """A lost gateway (gateways.py) concerns the installation, not the
+        sensors: it is pushed to the admins only, even though the device's
+        group members are otherwise the recipients."""
+        self.log.seed_users([{"name": "anna", "token": "t1", "role": "admin"},
+                             {"name": "bosse", "token": "t2", "role": "user"}])
+        admin = add_endpoint(self.log, 1, "https://push.example/admin")
+        add_endpoint(self.log, 2, "https://push.example/user")
+        sent = []
+
+        def send_fn(sub_info, payload, urgency, ttl, timeout):
+            sent.append(sub_info["endpoint"])
+            return 201
+
+        cfg = make_cfg(notify_admins_only=True)
+        w = self.make_worker(send_fn)
+        w.fan_out(cfg, "gateway", True, "GATEWAY UTAN KONTAKT", "ingen händelse", 1)
+        self.drain(w)
+        self.assertEqual(sent, ["https://push.example/admin"])
+        self.assertEqual(self.log._conn.execute(
+            "select endpoint_id from webpush_log").fetchall(), [(admin,)])
+
     def test_404_prunes_endpoint_and_410_too(self):
         e1 = add_endpoint(self.log, 1, "https://push.example/gone")
         add_endpoint(self.log, 1, "https://push.example/ok")

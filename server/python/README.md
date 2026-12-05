@@ -22,6 +22,7 @@ Verify on the lora box with `mosquitto_sub -h localhost -t 'application/+/device
 | `loralarm/config.py` | Per-device config, JSON keyed by devEUI; layering `defaults` < `families[profile]` < `devices[devEUI]` (family defaults come from the profile); `kind` selects the alarm rules, `params` carries rule-specific thresholds and the `$name` references of `fields`; `${ENV_VAR}` strings in the JSON are expanded from the environment |
 | `loralarm/alarms.py` | Rule-driven port of the Node-RED alarm subflows: built-in `AlarmRule`s (temp_low/temp_high, battery low/empty, motion, circuit; each limited to device kinds) reading `frame.values`, plus stateful detectors in `AlarmState` (tilt baseline ± tilt_sense per axis, pulse-style motion/circuit, watchdog); fire-once/clear-once; keeps the last measurements per device |
 | `loralarm/service.py` | The live service (`python3 -m loralarm`): Engine + watchdog tick + MQTT wiring + state persistence; decides per alarm whether it is notified (alarm window) |
+| `loralarm/gateways.py` | Gateway surveillance: heartbeats on the gateway bridge's MQTT topics; a lost gateway is one admin alert instead of a `stale` alarm for every sensor behind it, and the device watchdog pauses meanwhile |
 | `loralarm/schedule.py` | Daily time windows (`"21:00-09:00"`, overnight ok) and time zones for `alarm_window` |
 | `loralarm/mqttclient.py` | Shared paho-mqtt client builder used by service and replay (guarded callbacks, connect retry) |
 | `loralarm/notify.py` | ntfy + Pushover delivery on a worker queue with retries; RFC 2047-encoded titles |
@@ -442,6 +443,80 @@ unaffected and the PWA simply stays visual-only.
 Keep the pair stable: a new key invalidates the registration of every installed
 phone. Phones only subscribe over HTTPS (and on iOS only inside the installed app),
 so the go-live steps live with the deployment: `../deploy/README.md`, "Web Push".
+
+## Gateway surveillance (a lost gateway is not a lost sensor)
+
+Every uplink reaches the service through a gateway. When the gateway dies, every
+sensor behind it goes silent at once — and the per-device watchdog (`stale`,
+"Ingen kontakt") would page **every user** about **every sensor**, hours apart,
+for a network fault that is already known. So the gateways are watched on their
+own (`loralarm/gateways.py`):
+
+```json
+"gateways": {
+  "a84041ffff1a2b3c": {"name": "Basenhet"},
+  "a84041ffff9e8f10": {"name": "Garage", "stale_s": 3600}
+}
+```
+
+| key | meaning |
+|---|---|
+| *(the id)* | the gateway id ChirpStack publishes, i.e. the second level of `gateway/<id>/...` |
+| `name` | shown in the alert and in the PWA instead of the id |
+| `stale_s` | heartbeat silence that counts as lost; unset = `--gateway-stale`; must be > 0 |
+
+Only gateways listed here (or that have reported) are watched. A listed gateway
+that never reports alarms after `stale_s` — measured from when it was *added*
+(a hot reload starts its own clock), so a typo'd id cannot hide behind the
+service uptime. To retire a gateway, remove it from the section: it stops being
+watched, and if it was lost that is logged (no "back" push — it is not back).
+What happens when one is lost:
+
+- The **admins** get one notification, `gateway` ("📡 GATEWAY UPPE"), on the ntfy
+  topic of `defaults` plus Pushover if set, and by Web Push to admin accounts only
+  (`notify_admins_only`) — never to the users of the devices behind it. It is
+  **repeated every `--gateway-remind`** (default 12 h, 0 = off) while the gateway
+  stays lost, because the pause below hides every sensor behind it. The PWA shows
+  an amber banner on the fleet view for admins, and `GET /api/gateways` (admin
+  only) lists every gateway with `lost`, `last_seen` and `silent_s`.
+- The **device watchdog pauses** while any gateway (or the broker link) is down:
+  no `stale` fires, nothing is cleared. The window is skipped in the count — when
+  uplinks can arrive again, each device's *silence reference* moves past the gap
+  (never past "now"), so a device that was fine keeps a full `watchdog_hours`.
+  `last_seen` is never touched: the PWA keeps showing the real "senaste uplink".
+- A device heard during the window (a second gateway kept delivering) is left
+  alone, and an alarm that fired *before* the gateway was lost stays active and
+  is cleared by its next uplink as usual: the users already know about it.
+- A **broker outage** is not a gateway loss: nothing can arrive without the link,
+  so no gateway is ticked while it is down, and the outage window is skipped in
+  the gateway count too — reconnecting does not report every gateway lost and
+  then "back".
+
+There is deliberately **no cap** on how long the pause lasts: resuming it would
+page every user about every sensor of a known-dead gateway, which is exactly what
+this feature prevents. The repeated reminder and the amber banner are the signal;
+fix the gateway.
+
+Where the heartbeats come from: any message on a `gateway/<id>/...` topic is a
+heartbeat — `gateway/<id>/event/stats` on ChirpStack v4, `gateway/<id>/stats` on
+v3 (both are subscribed by default; the id is read from the topic, the payload is
+not parsed). `--gateway-topic` (env `LORALARM_GATEWAY_TOPIC`) takes a
+comma-separated list, `''` turns the surveillance off. `--gateway-stale` (env
+`LORALARM_GATEWAY_STALE`, default 900 s, must be > 0) is the default silence
+threshold and `--gateway-remind` (env `LORALARM_GATEWAY_REMIND`, default 12 h) the
+repeat interval; gateway stats arrive every 30-60 s, so many heartbeats are
+missed before an alert.
+
+The broker user needs read access to those topics — on the lora box:
+
+```bash
+mosquitto_sub -u <user> -P <pass> -t 'gateway/#' -v   # what the service would see
+```
+
+To actually receive gateway traffic, `chirpstack-gateway-bridge` must publish its
+events with a topic prefix (`[integration.mqtt] event_topic="gateway"` is the
+bridge's default) and the service's ACL needs `topic read gateway/#` (see
+`../deploy/mosquitto.acl.example`).
 
 ## Delivery and reliability notes
 

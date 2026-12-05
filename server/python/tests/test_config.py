@@ -133,6 +133,59 @@ class LayeringTest(unittest.TestCase):
         self.assertEqual(dc.motion_min_detections, DeviceConfig.motion_min_detections)  # bool rejected
 
 
+class GatewaySectionTest(unittest.TestCase):
+    """`gateways`: the gateways the service watches (gateways.py). Only ids,
+    names and an optional threshold — nothing that can break the alarm path."""
+
+    def test_gateways_are_parsed_and_ids_lowercased(self):
+        cfg = Config({"gateways": {"A84041FFFF1A2B3C": {"name": "Basenhet", "stale_s": 60}}})
+        self.assertEqual(list(cfg.gateways), ["a84041ffff1a2b3c"])
+        gw = cfg.gateways["a84041ffff1a2b3c"]
+        self.assertEqual((gw.gateway_id, gw.name, gw.stale_s), ("a84041ffff1a2b3c", "Basenhet", 60))
+
+    def test_an_empty_entry_is_a_watched_gateway_with_defaults(self):
+        gw = Config({"gateways": {"a84041ffff1a2b3c": {}}}).gateways["a84041ffff1a2b3c"]
+        self.assertEqual((gw.name, gw.stale_s), ("", 0.0))   # 0 = the service default
+
+    def test_bad_entries_warn_and_are_skipped(self):
+        with self.assertLogs("loralarm.config", level="WARNING") as cm:
+            cfg = Config({"gateways": {"a84041ffff1a2b3c": "Basenhet",
+                                       "a84041ffff1a2b3d": {"name": "Ok", "stale": 60,
+                                                            "stale_s": True}}})
+        self.assertEqual(list(cfg.gateways), ["a84041ffff1a2b3d"])
+        self.assertEqual(cfg.gateways["a84041ffff1a2b3d"].name, "Ok")
+        self.assertEqual(cfg.gateways["a84041ffff1a2b3d"].stale_s, 0.0)  # bool is not a number
+        text = "\n".join(cm.output)
+        self.assertIn("stale", text)          # unknown key
+        self.assertIn("stale_s", text)        # wrong type
+        self.assertIn("expected an object", text)
+
+    def test_a_non_positive_threshold_is_ignored(self):
+        """stale_s <= 0 would make the gateway lost on the first tick."""
+        with self.assertLogs("loralarm.config", level="WARNING") as cm:
+            cfg = Config({"gateways": {"a84041ffff1a2b3c": {"stale_s": 0},
+                                       "a84041ffff1a2b3d": {"stale_s": -5}}})
+        self.assertEqual([g.stale_s for g in cfg.gateways.values()], [0.0, 0.0])
+        self.assertEqual(sum("stale_s" in line for line in cm.output), 2)
+
+    def test_no_section_means_no_watched_gateways(self):
+        self.assertEqual(Config({"devices": {}}).gateways, {})
+
+    def test_a_wrong_section_is_ignored(self):
+        with self.assertLogs("loralarm.config", level="WARNING") as cm:
+            cfg = Config({"gateways": ["a84041ffff1a2b3c"]})
+        self.assertEqual(cfg.gateways, {})
+        self.assertIn("expected an object", "\n".join(cm.output))
+
+    def test_notify_admins_only_defaults_off_and_is_settable(self):
+        self.assertFalse(make_config().for_event(DEV_EUI, "", "").notify_admins_only)
+        cfg = make_config(devices={DEV_EUI: {"notify_admins_only": True}})
+        self.assertTrue(cfg.for_event(DEV_EUI, "", "").notify_admins_only)
+        with self.assertLogs("loralarm.config", level="WARNING"):
+            bad = make_config(devices={DEV_EUI: {"notify_admins_only": "yes"}})
+            self.assertFalse(bad.for_event(DEV_EUI, "", "").notify_admins_only)
+
+
 class EnvExpansionTest(unittest.TestCase):
     def test_env_var_expanded(self):
         with mock.patch.dict(os.environ, {"LORALARM_TEST_TOKEN": "s3cret"}):

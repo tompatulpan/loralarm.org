@@ -17,6 +17,9 @@ A small simulated fleet exercises every state of the fleet view:
     temp.garage            RAK4631 at 7.4 °C, very weak signal (1 bar, red)
     knapp.pannrum          Milesight WS101 button, one 'short press' at boot —
                            recent pulse alarm; heartbeats carry battery only
+    Basenhet (tappad)      gateway without heartbeats — the amber "Gateway utan
+                           kontakt" banner an admin sees (no enhet blir "ingen
+                           kontakt" av den); Basenhet garage hörs hela tiden
 
 Commands on stdin:
 
@@ -33,6 +36,7 @@ import os
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from loralarm.config import Config
 from loralarm.event import Uplink
@@ -51,6 +55,8 @@ EUI_HOT = "0aa0b0c0d0e0f040"                        # temp.vind (temp_high activ
 EUI_GARAGE = "0aa0b0c0d0e0f050"                     # temp.garage (weak signal)
 EUI_DOOR2 = "0aa0b0c0d0e0f060"                      # dorr.fram (disarmed 8 h)
 EUI_BTN = "0aa0b0c0d0e0f070"                        # knapp.pannrum (pulse at boot)
+GW_LOST = "0aa0b0c0d0e0fa10"                        # Basenhet (tappad): admin-banner
+GW_OK = "0aa0b0c0d0e0fa20"                          # Basenhet garage: hörs hela tiden
 
 ADMIN = {"name": "tomas", "token": "dev", "role": "admin"}
 USER2 = {"name": "gäst", "token": "gast", "role": "user"}
@@ -122,10 +128,15 @@ def main() -> int:
                                   "family": "Dragino Switch LDS02"},
                       EUI_BTN: {"name": "knapp.pannrum",
                                  "family": "Smart Button [Milesight]"},
-                  }}, None)
+                  },
+                  # no heartbeats in this runner: one gateway is shown as lost for
+                  # the admin banner (gateways.py), the other as alive
+                  "gateways": {GW_LOST: {"name": "Basenhet (tappad)", "stale_s": 1},
+                               GW_OK: {"name": "Basenhet garage"}}}, None)
 
     engine = Engine(cfg, log, None)                    # no notifier, no MQTT
     engine.seed()
+    engine.on_gateway_message(SimpleNamespace(topic=f"gateway/{GW_OK}/event/stats"))
 
     # dorr.fram is snoozed 8 h from now: the card shows 🛡 larm av till HH:MM
     # and pill LARM AV (the auto re-arm lands inside EventLog's watchdog)
@@ -194,6 +205,10 @@ def main() -> int:
     def heartbeater() -> None:
         while not fence.wait(HB_S if HB_S > 0 else 1e9):
             heartbeat()
+            # gateway surveillance: GW_OK is heard, GW_LOST stays quiet -> the
+            # admin's amber banner on the fleet view (README "Gateway surveillance")
+            engine.on_gateway_message(SimpleNamespace(topic=f"gateway/{GW_OK}/event/stats"))
+            engine.watchdog_tick()
     threading.Thread(target=heartbeater, daemon=True).start()
 
     def keys() -> None:

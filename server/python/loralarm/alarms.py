@@ -49,6 +49,7 @@ class AlarmKind(str):
     CIRCUIT: ClassVar["AlarmKind"]      # motion_switch / door contact -> kretsalarm
     TILT: ClassVar["AlarmKind"]
     STALE: ClassVar["AlarmKind"]        # watchdog: no uplink within watchdog_hours
+    GATEWAY: ClassVar["AlarmKind"]      # gateways.GatewayTracker: a gateway sends no heartbeat
 
     @property
     def value(self) -> str:
@@ -63,6 +64,7 @@ AlarmKind.MOTION = AlarmKind("motion")
 AlarmKind.CIRCUIT = AlarmKind("circuit")
 AlarmKind.TILT = AlarmKind("tilt")
 AlarmKind.STALE = AlarmKind("stale")
+AlarmKind.GATEWAY = AlarmKind("gateway")
 
 # after this many consecutive tilted samples the baseline is re-accepted, so a
 # sensor that is permanently moved does not stay alarmed forever
@@ -299,6 +301,10 @@ BUILTIN_RULES: list[AlarmRule] = [
         AlarmKind.TILT, "Tiltlarm", None,
         lambda cfg, f: f"inom baslinje ± {cfg.tilt_sense_g} g", device_kinds=SENSOR),
     AlarmRule(AlarmKind.STALE, "Ingen kontakt (watchdog)", windowed=False),
+    # the gateway kind is not a device alarm: `gateways.GatewayTracker` owns it
+    # and the engine emits it for the admins only. It is registered label-only so
+    # labels, texts and severities come from one place like every other kind.
+    AlarmRule(AlarmKind.GATEWAY, "Gateway utan kontakt", windowed=False),
 ]
 
 
@@ -350,6 +356,10 @@ class AlarmState:
 
     active: set[AlarmKind] = field(default_factory=set)
     last_seen: datetime | None = None
+    # where the watchdog counts silence from: normally the last uplink, later when
+    # a window in which no uplink could arrive was skipped (shift_blind_window).
+    # last_seen itself stays the honest uplink time, for the UI and the event log.
+    silence_ref: datetime | None = None
     accel_baseline: dict[str, float] = field(default_factory=dict)  # EMA per axis, from non-alarming samples
     last_detail: dict[AlarmKind, str] = field(default_factory=dict)  # fired detail, for the event log
     tilt_streak: int = 0                                            # consecutive tilted samples
@@ -367,10 +377,12 @@ class AlarmState:
         """Non-sensor frame (settings fPort 4-7, codec failure, ...): only refresh
         last_seen so the watchdog stays quiet; never evaluate or clear alarms."""
         self.last_seen = up.time
+        self.silence_ref = None
 
     def update(self, cfg: DeviceConfig, up: Uplink, registry: Registry) -> tuple[Frame, list[Transition]]:
         frame, fired = evaluate(cfg, up, registry)
         self.last_seen = up.time
+        self.silence_ref = None            # heard: the watchdog counts from here again
         self.last_values = dict(frame.values)
         self.last_rssi, self.last_snr = frame.rssi, frame.snr
 
@@ -487,11 +499,22 @@ class AlarmState:
         self.last_circuit_event = up.time
         return Transition(AlarmKind.CIRCUIT, True, "krets öppen")
 
-    def watchdog(self, cfg: DeviceConfig, now: datetime) -> list[Transition]:
-        if self.last_seen is None or cfg.watchdog_hours <= 0:
+    def watchdog(self, cfg: DeviceConfig, now: datetime, blind: bool = False) -> list[Transition]:
+        """No uplink within `watchdog_hours` -> STALE, cleared by the next uplink.
+
+        `blind` means uplinks cannot arrive at all right now (a gateway is lost
+        or the broker link is down): the silence is explained by something that
+        is reported to the admins (gateways.GatewayTracker), so it must not
+        become a lost-connection alarm for every sensor behind that gateway.
+        Nothing is fired and nothing is cleared then — the device state stays as
+        it is, and the engine skips the blind window in the count when uplinks
+        can arrive again (shift_blind_window).
+        """
+        reference = self.watchdog_reference()
+        if blind or reference is None or cfg.watchdog_hours <= 0:
             return []
         # normalize tz so a naive last_seen (old DB rows) never collides with aware now
-        last_seen = self.last_seen if self.last_seen.tzinfo else self.last_seen.replace(tzinfo=timezone.utc)
+        last_seen = reference if reference.tzinfo else reference.replace(tzinfo=timezone.utc)
         now = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
         stale = now - last_seen > timedelta(hours=cfg.watchdog_hours)
         if stale and AlarmKind.STALE not in self.active:
@@ -503,12 +526,38 @@ class AlarmState:
             return [Transition(AlarmKind.STALE, False, "uplink mottagen")]
         return []
 
+    def watchdog_reference(self) -> datetime | None:
+        """The time the watchdog counts silence from: the last uplink, or later
+        when a window without any possible uplink was skipped."""
+        return self.silence_ref or self.last_seen
+
+    def shift_blind_window(self, start: datetime, end: datetime) -> bool:
+        """Skip the window [start, end] in the watchdog's silence count: no uplink
+        could arrive while it lasted (a gateway was lost or the broker link was
+        down), so a device behind it has not been silent. Returns whether this
+        device was affected.
+
+        A device heard inside the window (another gateway kept delivering) is
+        left alone, and the reference never moves past `end` — a device that was
+        fine keeps its full `watchdog_hours`. `last_seen` is not touched: it
+        stays the honest uplink time the PWA and the event log show.
+        """
+        reference = self.watchdog_reference()
+        if reference is None or reference > start:
+            return False
+        shifted = min(reference + (end - start), end)
+        if shifted <= reference:
+            return False
+        self.silence_ref = shifted
+        return True
+
     # -- persistence (service seeds/restores state across restarts) ----------
 
     def snapshot(self) -> dict[str, Any]:
         return {
             "active": sorted(k.value for k in self.active),
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+            "silence_ref": self.silence_ref.isoformat() if self.silence_ref else None,
             "accel_baseline": self.accel_baseline,
             "last_detail": {k.value: v for k, v in self.last_detail.items()},
             "tilt_streak": self.tilt_streak,
@@ -525,6 +574,8 @@ class AlarmState:
         self.active = {_known_kind(registry, v) for v in snap.get("active", [])}
         ls = snap.get("last_seen")
         self.last_seen = datetime.fromisoformat(ls) if ls else None
+        ref = snap.get("silence_ref")
+        self.silence_ref = datetime.fromisoformat(ref) if ref else None
         self.accel_baseline = {k: float(v) for k, v in snap.get("accel_baseline", {}).items()}
         self.last_detail = {_known_kind(registry, k): v for k, v in snap.get("last_detail", {}).items()}
         self.tilt_streak = int(snap.get("tilt_streak", 0))

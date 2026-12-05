@@ -145,6 +145,11 @@ alarm_ack        (user_id, dev_eui, kind, acked_ts)                   -- per-use
     until an alarm of that kind fires again; other users are not affected
   - `GET /api/state` — live banner, **plain polling** every 15–30 s. SSE is dropped:
     proxy buffering/idle timeouts through the tunnel make it unreliable.
+  - `GET /api/gateways` — **admins only** (403 otherwise): the gateway surveillance
+    of `server/python/loralarm/gateways.py` (`id`, `name`, `lost`, `last_seen`,
+    `silent_s`). A lost gateway is never a device alarm: it is pushed to the admin
+    accounts only and shown as an amber banner on the fleet view, and the device
+    watchdog is paused while it lasts (see the service README).
   - static: `manifest.webmanifest`, `sw.js`, icons, the app itself
     — the server sends `no-cache` (ETag revalidation, cheap), but Cloudflare's
     Browser Cache TTL (4 h) overrides it for these extensions, so `index.html`

@@ -25,6 +25,12 @@ topic write application/<larm-app-id>/device/+/command/down
 topic read application/<sublarm-app-id>/device/+/event/#
 topic write application/<sublarm-app-id>/device/+/command/down
 topic readwrite loralarm/down/#
+# gateway surveillance (server/python README, "Gateway surveillance"): the
+# service watches gateway heartbeats to tell "the gateway is gone" apart from
+# "the sensor is gone". Gateway topics carry no application id, so on a shared
+# broker this grants every gateway of the installation — scope it with a
+# per-house topic prefix of chirpstack-gateway-bridge if that ever matters.
+topic read gateway/#
 
 # --- template houses: one block per new house --------------------------------
 user stugen

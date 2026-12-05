@@ -64,7 +64,9 @@ def make_cfg(**overrides) -> DeviceConfig:
 
 
 def make_config(devices: dict | None = None, defaults: dict | None = None,
-                families: dict | None = None, registry=None) -> Config:
+                families: dict | None = None, registry=None,
+                gateways: dict | None = None) -> Config:
     return Config({"defaults": defaults or {}, "families": families or {},
-                   "devices": devices if devices is not None else {DEV_EUI: {"name": "sensor3"}}},
+                   "devices": devices if devices is not None else {DEV_EUI: {"name": "sensor3"}},
+                   "gateways": gateways or {}},
                   registry)

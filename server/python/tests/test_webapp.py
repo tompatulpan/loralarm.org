@@ -7,6 +7,7 @@ import importlib.util
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 from loralarm.alarms import AlarmKind
 from loralarm.events import EventLog, hash_token, utc_now
@@ -664,6 +665,74 @@ class GroupAccessApiTest(unittest.TestCase):
         self.log.seed_users([self.users[0], {**self.users[1], "groups": ["kund-a", "kund-b"]},
                              self.users[2]])
         self.assertIn(OTHER_EUI, {d["dev_eui"] for d in self.client.get("/api/devices").json()["devices"]})
+
+
+@needs_web
+class GatewayApiTest(unittest.TestCase):
+    """Gateway surveillance (gateways.py): the admin sees the gateways, a user
+    does not — and a lost gateway never reaches the users as a lost-connection
+    alarm for their devices."""
+
+    GW = "a84041ffff1a2b3c"
+
+    def make(self, gateway_stale_s=60.0):
+        from fastapi.testclient import TestClient
+        log = EventLog(None)
+        log.seed_users([ADMIN, USER])
+        cfg = make_config(devices={DEV_EUI: {"name": "sensor3"}},
+                          defaults={"motion_mode": "level", "watchdog_hours": 1},
+                          gateways={self.GW: {"name": "Basenhet"}})
+        engine = Engine(cfg, log, None, gateway_stale_s=gateway_stale_s)
+        return TestClient(create_app(engine, log, cookie_secure=False)), engine, log
+
+    def heartbeat(self, engine):
+        engine.on_gateway_message(SimpleNamespace(topic=f"gateway/{self.GW}/event/stats",
+                                                  payload=b"{}"))
+
+    def test_the_gateway_list_is_for_admins_only(self):
+        client, _engine, _log = self.make()
+        self.assertEqual(client.get("/api/gateways").status_code, 401)
+        login(client, USER["token"])
+        self.assertEqual(client.get("/api/gateways").status_code, 403)
+        login(client, ADMIN["token"])
+        rows = client.get("/api/gateways").json()["gateways"]
+        self.assertEqual([(r["id"], r["name"], r["lost"]) for r in rows],
+                         [(self.GW, "Basenhet", False)])
+
+    def test_the_list_follows_the_heartbeat(self):
+        client, engine, _log = self.make(gateway_stale_s=0.0)
+        login(client, ADMIN["token"])
+        engine.watchdog_tick()                    # never heard since start -> lost
+        row = client.get("/api/gateways").json()["gateways"][0]
+        self.assertTrue(row["lost"])
+        self.assertIn("silent_s", row)
+        self.heartbeat(engine)
+        self.assertFalse(client.get("/api/gateways").json()["gateways"][0]["lost"])
+
+    def test_a_lost_gateway_is_no_device_alarm_for_anyone(self):
+        client, engine, log = self.make(gateway_stale_s=0.0)
+        # the device fell silent long before the gateway did: over watchdog_hours
+        engine.on_uplink(make_uplink(obj=sensor_obj(), time=utc_now() - timedelta(hours=5)))
+        engine.watchdog_tick()
+        for token in (USER["token"], ADMIN["token"]):     # the user and the admin
+            login(client, token)
+            state = client.get("/api/state").json()
+            self.assertEqual((state["ok"], state["alarms"], state["recent"]), (True, [], []))
+            self.assertEqual(client.get("/api/events?hours=87600").json()["events"], [])
+            fleet = client.get("/api/devices").json()["devices"]
+            self.assertEqual([d["active"] for d in fleet], [[]])
+        # only the gateway alarm is in the log, and it is not a device event
+        self.assertEqual(log._conn.execute("select dev_eui, kind from events").fetchall(),
+                         [(self.GW, "gateway")])
+
+    def test_without_a_lost_gateway_the_device_alarm_still_shows(self):
+        client, engine, _log = self.make()        # gateway threshold far away
+        engine.on_uplink(make_uplink(obj=sensor_obj(), time=utc_now() - timedelta(hours=5)))
+        engine.watchdog_tick()
+        login(client, USER["token"])
+        state = client.get("/api/state").json()
+        self.assertFalse(state["ok"])
+        self.assertEqual([(a["dev_eui"], a["kind"]) for a in state["alarms"]], [(DEV_EUI, "stale")])
 
 
 @needs_web
