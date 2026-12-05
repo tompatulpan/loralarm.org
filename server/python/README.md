@@ -461,7 +461,7 @@ own (`loralarm/gateways.py`):
 
 | key | meaning |
 |---|---|
-| *(the id)* | the gateway id ChirpStack publishes, i.e. the second level of `gateway/<id>/...` |
+| *(the id)* | the gateway id ChirpStack publishes, i.e. the level after `gateway` in `[<prefix>/]gateway/<id>/...` |
 | `name` | shown in the alert and in the PWA instead of the id |
 | `stale_s` | heartbeat silence that counts as lost; unset = `--gateway-stale`; must be > 0 |
 
@@ -497,12 +497,13 @@ page every user about every sensor of a known-dead gateway, which is exactly wha
 this feature prevents. The repeated reminder and the amber banner are the signal;
 fix the gateway.
 
-Where the heartbeats come from: any message on a `gateway/<id>/...` topic is a
-heartbeat — `gateway/<id>/event/stats` on ChirpStack v4, `gateway/<id>/stats` on
-v3 (both are subscribed by default; the id is read from the topic, the payload is
-not parsed). `--gateway-topic` (env `LORALARM_GATEWAY_TOPIC`) takes a
+Where the heartbeats come from: any message on a `[<prefix>/]gateway/<id>/...`
+topic is a heartbeat — `gateway/<id>/event/stats` on ChirpStack v4,
+`gateway/<id>/stats` on v3, each also behind the bridge's region prefix such as
+`eu868/gateway/<id>/event/stats` (all four are subscribed by default; the id is
+the level after `gateway`, the payload is not parsed). `--gateway-topic` (env `LORALARM_GATEWAY_TOPIC`) takes a
 comma-separated list, `''` turns the surveillance off. `--gateway-stale` (env
-`LORALARM_GATEWAY_STALE`, default 900 s, must be > 0) is the default silence
+`LORALARM_GATEWAY_STALE`, default 300 s, must be > 0) is the default silence
 threshold and `--gateway-remind` (env `LORALARM_GATEWAY_REMIND`, default 12 h) the
 repeat interval; gateway stats arrive every 30-60 s, so many heartbeats are
 missed before an alert.
@@ -510,13 +511,16 @@ missed before an alert.
 The broker user needs read access to those topics — on the lora box:
 
 ```bash
-mosquitto_sub -u <user> -P <pass> -t 'gateway/#' -v   # what the service would see
+mosquitto_sub -u <user> -P <pass> -t 'gateway/#' -t '+/gateway/#' -v   # what the service would see
 ```
 
-To actually receive gateway traffic, `chirpstack-gateway-bridge` must publish its
-events with a topic prefix (`[integration.mqtt] event_topic="gateway"` is the
-bridge's default) and the service's ACL needs `topic read gateway/#` (see
-`../deploy/mosquitto.acl.example`).
+To actually receive gateway traffic, check which topic your
+`chirpstack-gateway-bridge` publishes on (the `event_topic` template of its
+`[integration.mqtt]` section; a region prefix like `eu868/gateway/...` is common
+and covered by the defaults — anything else needs `--gateway-topic`), and the
+service's ACL needs `topic read gateway/#` and `topic read +/gateway/#` (see
+`../deploy/mosquitto.acl.example`). Without that read access the subscription
+fails silently, and every *listed* gateway alarms as lost after `stale_s`.
 
 ## Delivery and reliability notes
 

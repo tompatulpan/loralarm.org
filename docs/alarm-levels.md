@@ -35,7 +35,7 @@ Reference for the **severity** of every alarm kind (the PWA currently mirrors it
 |---|---|---|
 | `battery_low` | battery below the warning threshold — still working, plan maintenance | `batt_warn_v` (+`batt_alarm_hysteresis_v`) |
 | `button_battery` | percentage battery (Milesight) below the threshold | `batt_low_pct` (default 20) |
-| `gateway` | a gateway sends no heartbeat — everything behind it is unreachable for now | `gateways{}` in `devices.json`, `--gateway-stale` (default 900 s), reminder every `--gateway-remind` (default 12 h) |
+| `gateway` | a gateway sends no heartbeat — everything behind it is unreachable for now | `gateways{}` in `devices.json`, `--gateway-stale` (default 300 s), reminder every `--gateway-remind` (default 12 h) |
 
 `gateway` is not a device kind and has no fleet row: it is reported to the
 **admins only** (ntfy/Pushover plus Web Push to admin accounts, amber banner on

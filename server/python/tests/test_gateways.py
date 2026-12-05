@@ -54,9 +54,14 @@ class GatewayIdFromTopicTest(unittest.TestCase):
         self.assertEqual(gateway_id_from_topic(f"gateway/{GW}/stats"), GW)
         self.assertEqual(gateway_id_from_topic(f"gateway/{GW.upper()}/rx"), GW)
 
+    def test_a_region_prefix_does_not_hide_the_gateway(self):
+        # the real broker publishes eu868/gateway/<id>/event/stats
+        self.assertEqual(gateway_id_from_topic(f"eu868/gateway/{GW}/event/stats"), GW)
+        self.assertEqual(gateway_id_from_topic(f"eu868/gateway/{GW}/stats"), GW)
+
     def test_other_topics_have_no_gateway(self):
-        for topic in ("", "gateway", "gateway/", "application/x/device/y/event/up",
-                      "/gateway/" + GW + "/stats"):
+        for topic in ("", "gateway", "gateway/", "gateway/" + GW, "eu868/gateway/" + GW,
+                      "application/x/device/y/event/up", "/gateway/" + GW + "/stats"):
             self.assertEqual(gateway_id_from_topic(topic), "", topic)
 
 
@@ -452,6 +457,12 @@ class EngineGatewayTest(unittest.TestCase):
         self.assertFalse(engine.gateway_snapshot()[0]["lost"])
         self.assertIsNone(engine.gateway_snapshot()[0]["last_seen"])
         self.assertEqual(self.kinds(engine), [])
+
+    def test_a_heartbeat_behind_a_region_prefix_counts(self):
+        # the real broker publishes eu868/gateway/<id>/event/stats
+        engine, _log = self.make_engine(gateways={GW: {"name": "Basenhet"}})
+        engine.on_gateway_message(gateway_msg(GW, "eu868/gateway/{id}/event/stats"))
+        self.assertIsNotNone(engine.gateway_snapshot()[0]["last_seen"])
 
     def test_an_unconfigured_gateway_shows_up_once_it_reports(self):
         engine, _log = self.make_engine()

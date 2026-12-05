@@ -7,7 +7,8 @@ apart, to every user. That is an alarm storm describing a network fault, not a
 sensor fault, so the gateways are tracked separately here:
 
     any message on a gateway topic (`gateway/<id>/event/stats` on ChirpStack
-    v4, `gateway/<id>/stats` on v3) is a heartbeat. Silence longer than the
+    v4, `gateway/<id>/stats` on v3, either one behind the bridge's region
+    prefix such as `eu868/gateway/<id>/event/stats`) is a heartbeat. Silence longer than the
     gateway's `stale_s` is one alert to the admins ("gateway lost"), repeated
     as a reminder every `remind_s` while it lasts, and while any gateway is
     lost the device watchdog is paused (service.Engine): the silence is
@@ -35,23 +36,30 @@ from .events import utc_now
 
 # no heartbeat for this long = the gateway is gone (gateway bridges send stats
 # every 30-60 s, so this is many missed heartbeats, not one hiccup)
-GATEWAY_STALE_S = 900.0
+GATEWAY_STALE_S = 300.0
 
 # a gateway that stays lost is reported again this often: the device watchdog is
 # paused for every sensor behind it, so "told once" would hide a silent hole
 GATEWAY_REMIND_S = 12 * 3600.0
 
-# where the gateway bridge reports its stats; the first pattern is ChirpStack v4,
-# the second v3. Subscribing to both is harmless — one of them never matches.
-GATEWAY_TOPICS = ("gateway/+/event/stats", "gateway/+/stats")
+# where the gateway bridge reports its stats: ChirpStack v4 and v3, each with and
+# without the bridge's region prefix (`eu868/gateway/<id>/event/stats`).
+# Subscribing to all is harmless — the ones a bridge does not use never match.
+GATEWAY_TOPICS = ("gateway/+/event/stats", "gateway/+/stats",
+                  "+/gateway/+/event/stats", "+/gateway/+/stats")
 
 
 def gateway_id_from_topic(topic: str) -> str:
-    """The gateway id of a `gateway/<id>/...` topic ('' for any other topic)."""
+    """The gateway id of a `[<prefix>/]gateway/<id>/...` topic ('' for any other
+    topic): the level after the `gateway` level, wherever the bridge's region
+    prefix puts it."""
     parts = (topic or "").split("/")
-    if len(parts) < 3 or parts[0] != "gateway":
+    if "gateway" not in parts:
         return ""
-    return parts[1].strip().lower()
+    i = parts.index("gateway")
+    if len(parts) < i + 3 or not all(parts[:i]):
+        return ""
+    return parts[i + 1].strip().lower()
 
 
 @dataclass
