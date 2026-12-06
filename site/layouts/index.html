@@ -5,7 +5,7 @@
     <h1>{{ i18n "heroTitle" | safeHTML }}</h1>
     <p class="lede">{{ i18n "heroLede" }}</p>
     <div class="hero-ctas">
-      <a class="btn btn-primary" href="{{ "installation/" | relURL }}">{{ i18n "getStarted" }}</a>
+      <a class="btn btn-primary" href="{{ "installation/" | relLangURL }}">{{ i18n "getStarted" }}</a>
       <a class="btn btn-ghost" href="{{ site.Params.github }}" rel="noopener">{{ i18n "viewOnGitHub" }}</a>
     </div>
     <div class="meta-row">
@@ -103,8 +103,8 @@
     </thead>
     <tbody>
       <tr>
-        <td><a href="{{ "installation/" | relURL }}">{{ i18n "docsRowInstallation" }}</a></td>
-        <td class="mono">/installation/</td>
+        <td><a href="{{ "installation/" | relLangURL }}">{{ i18n "docsRowInstallation" }}</a></td>
+        <td class="mono">{{ "installation/" | relLangURL }}</td>
         <td>{{ i18n "docsStatusOk" }}</td>
       </tr>
       <tr>

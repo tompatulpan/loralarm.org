@@ -2,161 +2,254 @@
 title: "Installation"
 ---
 
-> **[Dokumentation under arbete]** – uppdaterad 2026-10-30. Vi följer upp den gamla beskrivningen (Ubuntu 20.04, ChirpStack v3-tid) mot dagens läge.
+*Senast uppdaterad 2026-12-06. Kommandona är skrivna för Ubuntu Server 26.04 LTS och fungerar även på 24.04 LTS. Testat i VM – en mini-PC eller Raspberry Pi går lika bra.*
 
-## Mjukvarustacken för backend/server
-
-- [ChirpStack](https://www.chirpstack.io/), "LoRaWAN Network Server"
-- [Mosquitto](https://mosquitto.org/), MQTT-broker som ChirpStack och Node-RED kommunicerar via
-- [Node-RED](https://nodered.org/), för att analysera och visa data via ett webbinterface
-- [ntfy](https://ntfy.sh/), för att ta emot pushnotiser på Android och dator
-- [Pushover](https://pushover.net/), för att ta emot pushnotiser på framför allt Apples produkter (ntfy på iOS kräver uppströmsserver mot ntfy.sh och kan vara mindre pålitlig). Notera att Pushover är proprietär programvara!
-
-## Alternativ att överväga idag (2026)
-
-- **Docker Compose i stället för paketinstallation:** ChirpStack erbjuder en färdig [docker-compose-miljö](https://www.chirpstack.io/docs/getstarted/install.html) med ChirpStack, Mosquitto, PostgreSQL och Redis i ett uppsätt. Enklast att komma igång med, och uppgraderingar sker med `docker compose pull` i stället för manuella steg.
-- **Node-RED kan vara valfritt:** ChirpStack v4 har inbyggda integrationer (MQTT, HTTP, med mera), så enklare vidarebefordran till t.ex. ntfy kan skrivas direkt mot MQTT eller HTTP utan Node-RED. Node-RED är fortfarande smidigt när man vill bygga flöden och dashboards utan kod.
-- **The Things Stack (TTN) som nätverksserver:** Om man inte vill drifta egen server kan [The Things Network](https://www.thethingsnetwork.org/) användas gratis; se menyn "Fler möjligheter" på startsidan.
-
-## Serverinstallation
-
-- Installation och konfiguration sker på en och samma maskin – i denna beskrivning **Ubuntu Server 24.04 LTS**. (Den tidigare beskrivningen använde 20.04, som nådde slutet av standardstödet i maj 2025.)
-- Testat i VM, men ska inte vara något problem på ex. en Raspberry Pi.
-- Sätt upp en användare utöver root för alla installationer.
+## Så hänger delarna ihop
 
 ```
-# logga in som root
-
-# Uppdatera systemet
-# apt update && apt upgrade -y
-
-# Lägg till användare som "super user"
-# adduser <användarnamn>
-# usermod -aG sudo <användarnamn>
-
-# reboot
+LoRa-enhet → gateway → ChirpStack → Mosquitto → loralarm-tjänsten → mobilen
 ```
 
-## ChirpStack
+| Komponent | Roll |
+|---|---|
+| [ChirpStack](https://www.chirpstack.io/) v4 | LoRaWAN-nätverksserver: tar emot uplinks, avkodar payloaden och publicerar den på MQTT |
+| [Mosquitto](https://mosquitto.org/) | MQTT-broker som ChirpStack och loralarm-tjänsten kommunicerar via |
+| [loralarm-tjänsten](https://github.com/tompatulpan/loralarm.org/tree/main/server/python) | Utvärderar larmregler, loggar händelser i SQLite, skickar notiser och tar emot downlinks |
+| [ntfy](https://ntfy.sh/) | Pushnotiser till Android och dator |
+| [Pushover](https://pushover.net/) | Pushnotiser till iPhone – proprietär programvara (ntfy på iOS går via ntfy.sh och kan vara mindre pålitlig) |
 
-### Installation
+Allt installeras på samma maskin. Vill du inte drifta egen nätverksserver går det att använda [The Things Stack](https://www.thethingsnetwork.org/) i stället för steg 2–4.
 
-- Vi följer [denna](https://www.chirpstack.io/docs/getting-started/debian-ubuntu.html) instruktion (ChirpStack v4). Glöm inte Mosquitto som broker – den ingår i guiden.
+## 1. Servern
 
-### Konfiguration
+```bash
+# som root
+apt update && apt upgrade -y
+adduser lora                  # välj eget användarnamn
+usermod -aG sudo lora
+reboot
+```
 
-I ChirpStack v4 ligger integrationerna under `[integrations]` (plural), till skillnad från v3 som använde `[integration]`:
+Logga sedan in som den nya användaren.
+
+## 2. ChirpStack och Mosquitto
+
+Kortversion av ChirpStacks [snabbstart för Debian/Ubuntu](https://www.chirpstack.io/docs/getting-started/debian-ubuntu.html):
+
+```bash
+sudo apt install mosquitto mosquitto-clients redis-server redis-tools postgresql gpg
+```
+
+```bash
+sudo -u postgres psql
+```
+
+```sql
+create role chirpstack with login password 'chirpstack';
+create database chirpstack with owner chirpstack;
+\c chirpstack
+create extension pg_trgm;
+\q
+```
+
+```bash
+sudo mkdir -p /etc/apt/keyrings/
+sudo sh -c 'wget -q -O - https://artifacts.chirpstack.io/packages/chirpstack.key \
+    | gpg --dearmor > /etc/apt/keyrings/chirpstack.gpg'
+```
+
+`/etc/apt/sources.list.d/chirpstack.sources`:
 
 ```
-$ sudo nano /etc/chirpstack/chirpstack.toml
+Types: deb
+URIs: https://artifacts.chirpstack.io/packages/4.x/deb
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/chirpstack.gpg
+```
 
-[integrations]
+```bash
+sudo apt update
+sudo apt install chirpstack chirpstack-gateway-bridge
+```
+
+Peka ChirpStack mot Mosquitto. I v4 heter sektionen `[integration]` (singular):
+
+```toml
+# /etc/chirpstack/chirpstack.toml
+[integration]
   enabled = ["mqtt"]
 
-  [integrations.mqtt]
+  [integration.mqtt]
     server = "tcp://localhost:1883/"
     json = true
 ```
 
-```
-# starta chirpstack automatiskt vid upstart
-$ sudo systemctl enable chirpstack
-
-# starta chirpstack
-$ sudo systemctl start chirpstack
+```bash
+sudo systemctl enable --now mosquitto chirpstack
+sudo journalctl -u chirpstack -f
 ```
 
-## Node-RED
+Öppna `http://<serverns-ip>:8080` och logga in med `admin` / `admin` – byt lösenord direkt.
 
-### Installation
+## 3. Gateway
 
-- Idag rekommenderas [installationsskriptet](https://nodered.org/docs/getting-started/local) framför manuell npm-installation. Skriptet installerar även en passerande Node.js-version och sätter upp Node-RED som systemd-tjänst:
+Två vanliga uppsättningar:
 
-```
-$ bash <(curl -sL https://raw.githubusercontent.com/node-red/linux-installers/master/deb/update-nodejs-and-nodered)
-```
+**A. Gatewayn skickar UDP till servern** (vanligast med fabriksfirmware):
 
-- (Den äldre vägen, `sudo apt install nodejs && sudo npm install -g --unsafe-perm node-red`, ger ofta en för gammal Node.js – Ubuntu 24.04 levererar Node 18 och Node-RED 4.x vill ha Node 18.5+ eller 20/22 – och Node-RED startas då i förgrunden i stället som tjänst.)
+```toml
+# /etc/chirpstack-gateway-bridge/chirpstack-gateway-bridge.toml
+[backend]
+  type = "semtech_udp"
+  [backend.semtech_udp]
+    udp_bind = "0.0.0.0:1700"
 
-### Konfiguration
-
-```
-# Sätt upp en admin om sidan ska visas publikt!
-$ sudo nano ~/.node-red/settings.js
-
-adminAuth: {
-    type: "credentials",
-    users: [{
-        username: "admin",
-        password: "<hashat lösenord här>",
-        permissions: "*"
-    }]
-},
-
-httpAdminRoot: '/admin',
+[integration.mqtt]
+  event_topic_template = "eu868/gateway/{{ .GatewayID }}/event/{{ .EventType }}"
+  command_topic_template = "eu868/gateway/{{ .GatewayID }}/command/#"
 ```
 
-Hasha lösenordet med:
+Ställ in gatewayn på serverns IP-adress och port 1700 (Semtech UDP packet forwarder).
 
-```
-$ node-red admin hash-pw
-```
+**B. Gatewayn kör MQTT-forwarder själv** (t.ex. RAK med ChirpStack Gateway OS): peka den mot serverns Mosquitto med samma `eu868/gateway/#`-topics.
 
-All info [här](https://nodered.org/docs/user-guide/runtime/securing-node-red#editor--admin-api-security) och en video [här](https://www.youtube.com/watch?v=o-iAHZ4jvps) (från ~6 min).
+Kontrollera att det kommer in paket:
 
-```
-# starta (som systemd-tjänst efter installationsskriptet)
-$ sudo node-red-start
-
-# eller manuellt i förgrunden
-$ node-red
+```bash
+mosquitto_sub -t 'eu868/gateway/#' -v
 ```
 
-Nedan ett exempel på hur "koden" i Node-RED kan se ut, ett så kallat "flow", se mer [här](https://codeberg.org/loralarm/node-red-applications).
+## 4. Applikation, enhet och codec
 
-<!-- Lägg node-red.png i static/images/ och ta bort kommentaren nedan.
-![Node-RED flow](/images/node-red.png) -->
+Skapa i ChirpStack: *tenant* → *application* → *device-profile* → *device* (OTAA, med DevEUI och AppKey från enheten).
 
-### Uppgradering
+Device-profilens namn används av loralarm-tjänsten som enhetens `family` (steg 5), så stava det exakt, t.ex. `Dragino Switch LDS02`.
 
-- Kör installationsskriptet igen – det uppdaterar både Node.js och Node-RED. Mer info finns också på denna [sida](https://tronics.life/updating-node-red-npm-and-node-js/).
+Codecen översätter payloaden till mätvärden. Färdiga codecs för de testade enheterna ligger i [server/chirpstack/codecs](https://github.com/tompatulpan/loralarm.org/tree/main/server/chirpstack/codecs) – klistra in dem i device-profilen under *Codec*. Se även [testade enheter](/testadeenheter/).
 
-## ntfy
-
-### Installation
-
-- För mer info, [se här](https://docs.ntfy.sh/install/).
-
-```
-$ sudo mkdir -p /etc/apt/keyrings
-$ curl -fsSL https://archive.heckel.io/apt/pubkey.txt | sudo gpg --dearmor -o /etc/apt/keyrings/archive.heckel.io.gpg
-$ sudo apt install apt-transport-https
-$ sudo sh -c "echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/archive.heckel.io.gpg] https://archive.heckel.io/apt debian main' \
-    > /etc/apt/sources.list.d/archive.heckel.io.list"
-$ sudo apt update
-$ sudo apt install ntfy
-$ sudo systemctl enable ntfy
-$ sudo systemctl start ntfy
+```bash
+# följ en enhets uplinks live
+mosquitto_sub -t 'application/+/device/+/event/up' -v
 ```
 
-### Konfiguration
+## 5. loralarm-tjänsten
 
-- https://docs.ntfy.sh/config/
+```bash
+sudo useradd -r -s /usr/sbin/nologin loralarm
+sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/loralarm.org
+sudo chown -R loralarm:loralarm /opt/loralarm/loralarm.org
+sudo -u loralarm git config --global --add safe.directory /opt/loralarm/loralarm.org
 
+cd /opt/loralarm/loralarm.org/server/python
+sudo -u loralarm python3 -m venv .venv
+sudo -u loralarm .venv/bin/pip install -r requirements.txt -r requirements-web.txt
 ```
-$ sudo nano /etc/ntfy/server.yml
 
-...
-base-url: "https://exemple.domän.se"
+Konfigurationen är en JSON-fil med en post per enhet – utgå från `devices.example.json`:
 
-# För aktivering av ios support behövs nedanstående också.
+```json
+"devices": {
+  "0102030405060708": {
+    "name": "Dörr 1",
+    "family": "Dragino Switch LDS02",
+    "ntfy_topic": "larm-demo"
+  }
+}
+```
+
+Token och nycklar läggs i `/etc/loralarm/loralarm.env` (mall: `server/deploy/loralarm.env.example`), aldrig i git.
+
+```bash
+sudo cp server/deploy/loralarm.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now loralarm
+journalctl -u loralarm -f     # "service running", sedan en rad per uplink
+```
+
+Redigera `/etc/systemd/system/loralarm.service` innan du startar tjänsten: mallen utgår från en annan katalogstruktur. Sätt `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, peka `ExecStart` på `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, byt exempel-IP:n `192.168.2.26` (`--mqtt`, `--ntfy-url`), sätt `--static /opt/loralarm/loralarm.org/PWA/web` och ändra `ReadOnlyPaths` till `/opt/loralarm`. Skapa `/etc/loralarm/devices.json` och `/etc/loralarm/mqtt.pass` samt `/var/lib/loralarm` som ägs av `loralarm`.
+
+Mer detaljer: [server/python/README.md](https://github.com/tompatulpan/loralarm.org/blob/main/server/python/README.md) och driftsättningsguiden i `server/deploy/`.
+
+## 6. ntfy
+
+```bash
+sudo mkdir -p /etc/apt/keyrings
+sudo curl -L -o /etc/apt/keyrings/ntfy.gpg https://archive.ntfy.sh/apt/keyring.gpg
+sudo apt install apt-transport-https
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/ntfy.gpg] https://archive.ntfy.sh/apt stable main" \
+    | sudo tee /etc/apt/sources.list.d/ntfy.list
+sudo apt update && sudo apt install ntfy
+sudo systemctl enable --now ntfy
+```
+
+```yaml
+# /etc/ntfy/server.yml
+base-url: "https://larm.example.org"
+
+# krävs för push på iOS: ntfy går då via ntfy.sh
 upstream-base-url: "https://ntfy.sh"
 ```
 
-## Reverse Proxy
+```bash
+sudo systemctl restart ntfy
+curl -d "Test från LoRaLarm" https://larm.example.org/larm-demo
+```
 
-<!-- TODO: beskriv t.ex. nginx eller Caddy med certifikat via Let's Encrypt. Caddy är idag det enklaste alternativet (automatiska certifikat). -->
+Appen och prenumerationer: se [ntfy](/ntfy/).
 
-## Gateway
+## 7. Pushover
 
-<!-- TODO: konfiguration av gateway/basenhet. -->
+Skaffa konto på [pushover.net](https://pushover.net/), skapa en applikation och lägg nycklarna i miljöfilen:
+
+```
+LORALARM_PUSHOVER_USER=<din user key>
+LORALARM_PUSHOVER_TOKEN=<app-token>
+```
+
+Se [Pushover](/pushover/) för appen i telefonen.
+
+## 8. HTTPS och PWA
+
+Statuspanelen och push i webbläsaren kräver HTTPS. Enklast är en Cloudflare Tunnel mot tjänstens port 8080:
+
+```yaml
+# ~/.cloudflared/config.yml
+ingress:
+  - hostname: larm.example.org
+    service: http://192.0.2.10:8080
+```
+
+Starta tjänsten med `--web --web-port 8080` och generera push-nycklarna en gång:
+
+```bash
+cd /opt/loralarm/loralarm.org/server/python
+sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
+# klistra in LORALARM_VAPID_* i /etc/loralarm/loralarm.env och starta om tjänsten
+```
+
+På iPhone: öppna sidan i Safari → *Dela* → *Lägg till på hemskärmen* → *Notiser* → aktivera push. I en vanlig flik kommer ingen push (iOS 16.4+).
+
+## Uppgradera
+
+```bash
+cd /opt/loralarm/loralarm.org
+sudo -u loralarm git pull --ff-only
+sudo -u loralarm .venv/bin/pip install -r server/python/requirements.txt -r server/python/requirements-web.txt
+sudo systemctl restart loralarm
+```
+
+`devices.json` och databasen ligger utanför git – kör aldrig `git clean -fdx` i checkouten.
+
+## Felsökning
+
+- **Inga uplinks:** `journalctl -u chirpstack-gateway-bridge -u chirpstack -f` – stämmer gatewayens serveradress och port?
+- **Tjänsten larmar inte:** `journalctl -u loralarm` – familjenamnet i `devices.json` måste matcha en känd familj, annars larmar ingenting.
+- **Ingen notis:** `curl -d "test" https://larm.example.org/<topic>`; saknas `LORALARM_VAPID_*` släpps alla web push.
+- **502 från tunneln:** `ss -tlnp | grep 8080` – lyssnar tjänsten, och pekar cloudflared på rätt IP?
+
+## Valfritt och legacy
+
+- **Node-RED (legacy):** de första larmflödena byggdes i Node-RED och fungerar fortfarande som parallell väg ([flöden](https://codeberg.org/loralarm/node-red-applications)). loralarm-tjänsten gör i dag samma jobb, så Node-RED behövs bara om du vill bygga flöden visuellt: `bash <(curl -sL https://raw.githubusercontent.com/node-red/linux-installers/master/deb/update-nodejs-and-nodered)` (Node-RED 5 med Node.js 24).
+- **InfluxDB + Grafana:** dashboard för historik är under arbete och inte färdig – dokumenteras här när den är det.
+- **Docker Compose i stället för paket:** [ChirpStacks docker-compose](https://www.chirpstack.io/docs/getting-started/docker.html) startar ChirpStack, Mosquitto, PostgreSQL och Redis i ett svep; uppgradera med `docker compose pull`.

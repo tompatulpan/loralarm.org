@@ -53,8 +53,8 @@ title = "LoRaLarm"
 [languages.en.params]
 description = "An open and free alarm system – an IoT solution built on LoRaWAN."
 
-# Sidorna Utöver hemsidan finns ännu bara på svenska; menyerna länkar dit
-# tills de är översatta.
+# Apart from the home page and installation, pages exist only in Swedish;
+# the menus link there until they are translated.
 [[languages.en.menus.main]]
   name = "Home"
   pageRef = "/"
@@ -62,7 +62,7 @@ description = "An open and free alarm system – an IoT solution built on LoRaWA
 
 [[languages.en.menus.main]]
   name = "Installation"
-  url = "/installation/"
+  pageRef = "/installation"
   weight = 2
 
 [[languages.en.menus.main]]
