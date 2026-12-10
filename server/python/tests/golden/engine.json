@@ -240,6 +240,7 @@
    "2026-11-09 15:34:14 Door1      Dragino Switch LDS02 fPort=10 fCnt=61 rssi=-68 snr=9.0",
    "    temp=None °C  batt=2.95 V (93.8 %, ok)",
    "    >>> Batteri tomt: återställt — 2.95 V ≥ tomt 2.2 V",
+   "    >>> Batterinivå låg: återställt — 2.95 V > varningsgräns 2.5 V",
    "2026-11-09 15:34:24 Door1      Dragino Switch LDS02 fPort=2 fCnt=71"
   ],
   "notifications": [
@@ -310,6 +311,20 @@
     "active": false,
     "channel": "pushover",
     "message": "🔌 Batteri OK: Door1 — 2.95 V ≥ tomt 2.2 V",
+    "target": "Door1",
+    "title": "loralarm Door1"
+   },
+   {
+    "active": false,
+    "channel": "ntfy",
+    "message": "💚 Batteri OK: Door1 — 2.95 V > varningsgräns 2.5 V",
+    "target": "door1",
+    "title": "loralarm Door1"
+   },
+   {
+    "active": false,
+    "channel": "pushover",
+    "message": "💚 Batteri OK: Door1 — 2.95 V > varningsgräns 2.5 V",
     "target": "Door1",
     "title": "loralarm Door1"
    }
@@ -619,9 +634,9 @@
    "    >>> Batteri tomt: LARM — 3.10 V (0.0 %) < tomt 3.2 V",
    "2026-11-09 15:39:14 sensor3    RAK4631     fPort=2 fCnt=361 rssi=-35 snr=13.2",
    "    temp=24.0 °C  batt=3.4 V (20.0 %, low)",
-   "    >>> Batterinivå låg: LARM — 3.40 V (20.0 %) ≤ varningsgräns 3.5 V",
    "2026-11-09 15:40:14 sensor3    RAK4631     fPort=2 fCnt=421 rssi=-35 snr=13.2",
    "    temp=24.0 °C  batt=3.9 V (70.0 %, ok)",
+   "    >>> Batteri tomt: återställt — 3.90 V ≥ tomt 3.2 V",
    "    >>> Batterinivå låg: återställt — 3.90 V > varningsgräns 3.5 V",
    "2026-11-09 15:41:14 sensor3    RAK4631     fPort=2 fCnt=481 rssi=-35 snr=13.2",
    "    temp=None °C  batt=3.9 V (70.0 %, ok)",
@@ -690,16 +705,16 @@
     "title": "loralarm sensor3"
    },
    {
-    "active": true,
+    "active": false,
     "channel": "ntfy",
-    "message": "🔋 BATTERI LÅGT: sensor3 — 3.40 V (20.0 %) ≤ varningsgräns 3.5 V",
+    "message": "🔌 Batteri OK: sensor3 — 3.90 V ≥ tomt 3.2 V",
     "target": "sensor3",
     "title": "loralarm sensor3"
    },
    {
-    "active": true,
+    "active": false,
     "channel": "pushover",
-    "message": "🔋 BATTERI LÅGT: sensor3 — 3.40 V (20.0 %) ≤ varningsgräns 3.5 V",
+    "message": "🔌 Batteri OK: sensor3 — 3.90 V ≥ tomt 3.2 V",
     "target": "sensor3",
     "title": "loralarm sensor3"
    },

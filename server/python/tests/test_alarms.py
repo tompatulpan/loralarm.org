@@ -108,7 +108,9 @@ class AlarmStateTest(unittest.TestCase):
         kinds = [(t.kind, t.active) for t in transitions]
         self.assertIn((AlarmKind.BATTERY_EMPTY, True), kinds)
         self.assertNotIn((AlarmKind.BATTERY_LOW, False), kinds)  # no misleading "Batteri OK"
-        self.assertEqual(st.active, {AlarmKind.BATTERY_EMPTY})
+        # low stays latched while empty reports the worse level: dropping it here
+        # would re-raise it on every de-escalation (notification spam)
+        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW, AlarmKind.BATTERY_EMPTY})
 
     def test_battery_empty_to_low_suppresses_clear(self):
         cfg = make_cfg()
@@ -118,7 +120,7 @@ class AlarmStateTest(unittest.TestCase):
         kinds = [(t.kind, t.active) for t in transitions]
         self.assertIn((AlarmKind.BATTERY_LOW, True), kinds)
         self.assertNotIn((AlarmKind.BATTERY_EMPTY, False), kinds)
-        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW})
+        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW, AlarmKind.BATTERY_EMPTY})
 
     def _volts(self, cfg, *v):
         """(kind, active) transitions per frame at the given battery voltage."""
@@ -144,8 +146,9 @@ class AlarmStateTest(unittest.TestCase):
         self.assertIn((AlarmKind.BATTERY_LOW, True), kinds)        # de-escalation fires the lower level
         self.assertNotIn((AlarmKind.BATTERY_EMPTY, False), kinds)  # but does not clear the held one
         self.assertEqual(st.active, {AlarmKind.BATTERY_LOW, AlarmKind.BATTERY_EMPTY})
-        _, t3 = st.update(cfg, make_uplink(obj=sensor_obj(battery_voltage=3.35)))  # recovered
-        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW})     # clear suppressed: same group
+        _, t3 = st.update(cfg, make_uplink(obj=sensor_obj(battery_voltage=3.35)))  # recovered past 3.3
+        self.assertEqual(t3, [])                                   # no re-raise, no clear yet
+        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW, AlarmKind.BATTERY_EMPTY})  # clear suppressed: same group
 
     def test_battery_no_hysteresis_clears_as_soon_as_the_threshold_is_passed(self):
         steps = self._volts(make_cfg(), 3.4, 3.6)   # default hysteresis 0.0
@@ -162,12 +165,35 @@ class AlarmStateTest(unittest.TestCase):
         self.assertEqual(steps, [[(AlarmKind.BATTERY_EMPTY, True)], [], []])
 
     def test_battery_empty_clears_at_exactly_the_clear_limit(self):
-        # 3.2 + 0.1 == 3.3000000000000003: a reading of 3.3 V must still release
+        # 3.2 + 0.1 == 3.3000000000000003: a reading of 3.3 V must still release —
+        # but the group rule keeps empty latched while the low band fires; the
+        # whole group clears only above warn + hysteresis (3.6)
         cfg = make_cfg(batt_alarm_hysteresis_v=0.1)
         st = AlarmState()
         st.update(cfg, make_uplink(obj=sensor_obj(battery_voltage=3.1)))
-        st.update(cfg, make_uplink(obj=sensor_obj(battery_voltage=3.3)))
-        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW})
+        _, t2 = st.update(cfg, make_uplink(obj=sensor_obj(battery_voltage=3.3)))
+        self.assertNotIn((AlarmKind.BATTERY_EMPTY, False), [(t.kind, t.active) for t in t2])
+        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW, AlarmKind.BATTERY_EMPTY})
+        _, t3 = st.update(cfg, make_uplink(obj=sensor_obj(battery_voltage=3.7)))
+        self.assertEqual({(t.kind, t.active) for t in t3},
+                         {(AlarmKind.BATTERY_LOW, False), (AlarmKind.BATTERY_EMPTY, False)})
+        self.assertEqual(st.active, set())
+
+    def test_battery_flapping_at_empty_boundary_does_not_re_raise(self):
+        # sensor11 2026-12-10: the voltage hovered at 3.20 V, the band flapped
+        # low/empty every few frames and every de-escalation re-raised
+        # battery_low with a fresh notification
+        cfg = make_cfg(batt_alarm_hysteresis_v=0.1)
+        st = AlarmState()
+        steps = [[(t.kind, t.active) for t in st.update(
+            cfg, make_uplink(obj=sensor_obj(battery_voltage=v)))[1]]
+            for v in (3.4, 3.19, 3.21, 3.19, 3.20, 3.21, 3.19)]
+        self.assertEqual(steps, [
+            [(AlarmKind.BATTERY_LOW, True)],
+            [(AlarmKind.BATTERY_EMPTY, True)],
+            [], [], [], [], [],
+        ])
+        self.assertEqual(st.active, {AlarmKind.BATTERY_LOW, AlarmKind.BATTERY_EMPTY})
 
     def test_battery_low_clears_just_above_the_clear_limit_only(self):
         cfg = make_cfg(batt_alarm_hysteresis_v=0.3)

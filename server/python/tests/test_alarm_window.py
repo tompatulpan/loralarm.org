@@ -233,5 +233,82 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(restored.suppressed, {AlarmKind("door")})
 
 
+QUIET = "23:00-07:00"
+DAY = 0                 # T0 = 16:33 local: outside the quiet window
+NIGHT_Q = 7 * 3600      # 22:33 UTC = 23:33 local: inside it
+
+
+def sensor_engine(**device) -> tuple[Engine, RecordingNotifier, EventLog]:
+    entry = {"name": "sensor3", "family": "RAK4631", **device}
+    notifier, log = RecordingNotifier(), EventLog(None)
+    engine = Engine(make_config(devices={DEV_EUI: entry}), event_log=log, notifier=notifier)
+    return engine, notifier, log
+
+
+def batt_uplink(v: float, offset: int = 0):
+    return make_uplink(obj=sensor_obj(battery_voltage=v), time=T0 + timedelta(seconds=offset))
+
+
+class BatteryQuietWindowTest(unittest.TestCase):
+    """battery_quiet_window: battery_low/battery_empty are evaluated and logged at
+    any hour, but the notification is paused inside the nightly window."""
+
+    def test_battery_low_at_night_is_logged_but_not_sent(self):
+        engine, notifier, log = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        self.assertEqual(notifier.calls, [])
+        [(kind, active, detail)] = rows(log)
+        self.assertEqual((kind, active), ("battery_low", 1))
+        self.assertIn(f"batterilarm pausat nattetid {QUIET}, ej skickat", detail)
+        _, state = engine.devices[DEV_EUI]
+        self.assertEqual(state.active, {AlarmKind.BATTERY_LOW})   # evaluation is unaffected
+        self.assertEqual(state.suppressed, {AlarmKind.BATTERY_LOW})
+
+    def test_battery_low_in_the_day_is_sent(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, DAY))
+        self.assertEqual(sent(notifier), [("battery_low", True)])
+
+    def test_no_quiet_window_means_always(self):
+        engine, notifier, _ = sensor_engine()
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        self.assertEqual(sent(notifier), [("battery_low", True)])
+
+    def test_clear_of_a_night_suppressed_fire_is_not_sent(self):
+        engine, notifier, log = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        engine.on_uplink(batt_uplink(3.9, NIGHT_Q + 60))          # recovered, still night
+        self.assertEqual(notifier.calls, [])
+        self.assertEqual([(r[0], r[1]) for r in rows(log)], [("battery_low", 1), ("battery_low", 0)])
+        self.assertIn("ej skickat: batterilarm pausat nattetid", rows(log)[1][2])
+        _, state = engine.devices[DEV_EUI]
+        self.assertEqual((state.active, state.suppressed), (set(), set()))
+
+    def test_clear_of_a_day_fire_is_sent_even_at_night(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, DAY))
+        engine.on_uplink(batt_uplink(3.9, NIGHT_Q))
+        self.assertEqual(sent(notifier), [("battery_low", True), ("battery_low", False)])
+
+    def test_quiet_window_from_defaults_applies_to_every_device(self):
+        cfg = make_config(devices={DEV_EUI: {"name": "sensor3", "family": "RAK4631"}},
+                          defaults={"battery_quiet_window": QUIET})
+        notifier = RecordingNotifier()
+        engine = Engine(cfg, notifier=notifier)
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        self.assertEqual(notifier.calls, [])
+
+    def test_other_kinds_ignore_the_quiet_window(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(make_uplink(obj=sensor_obj(motion_alert=1),
+                                     time=T0 + timedelta(seconds=NIGHT_Q)))
+        self.assertEqual(sent(notifier), [("motion", True)])
+
+    def test_invalid_quiet_window_never_silences(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window="25:00-07:00")
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        self.assertEqual(sent(notifier), [("battery_low", True)])
+
+
 if __name__ == "__main__":
     unittest.main()

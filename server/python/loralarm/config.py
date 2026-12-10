@@ -90,6 +90,12 @@ class DeviceConfig:
     # or to exactly `alarm_window_kinds` when that is set. See schedule.py.
     alarm_window: str = ""
     alarm_window_kinds: list[str] | None = None
+    # Battery health alarms (battery_low/battery_empty) are not covered by
+    # alarm_window (they are not "windowed" kinds): this is their own daily
+    # quiet window, "HH:MM-HH:MM" in `timezone` (overnight allowed, e.g.
+    # "23:00-07:00"); empty = always notify. Inside it the alarm is still
+    # evaluated and logged but not sent. See schedule.py.
+    battery_quiet_window: str = ""
     timezone: str = "Europe/Stockholm"
     application_id: str = ""            # ChirpStack application UUID; needed for the downlink
                                         # topic (the live service also learns it from uplinks)
@@ -153,7 +159,8 @@ _FIELD_TYPES: dict[str, tuple[type, ...]] = {
     "circuit_mode": (str,), "circuit_hold_s": (int, float),
     "motion_mode": (str,), "motion_window_s": (int, float), "motion_min_detections": (int,),
     "watchdog_hours": (int, float), "application_id": (str,),
-    "alarm_window": (str,), "alarm_window_kinds": (list,), "timezone": (str,),
+    "alarm_window": (str,), "alarm_window_kinds": (list,),
+    "battery_quiet_window": (str,), "timezone": (str,),
     "threshold": (int,), "frequency": (int, str), "duration": (int,),
     "ntfy_topic": (str,),
     "pushover_user": (str,), "pushover_token": (str,), "group": (str,),

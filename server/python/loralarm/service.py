@@ -755,14 +755,50 @@ class Engine:
         rule = self.registry.rule_for(kind)
         return rule.windowed if rule is not None else True
 
+    def _battery_group(self, kind: str) -> bool:
+        """Is this alarm kind a member of the battery escalation group?"""
+        rule = self.registry.rule_for(kind)
+        return rule is not None and rule.group == "battery"
+
+    def _quiet_window(self, cfg: DeviceConfig) -> Window | None:
+        """The device's battery quiet window; None = always notify (no window set,
+        or an invalid one, which is reported once per device — a typo must never
+        silence battery alarms)."""
+        text = (cfg.battery_quiet_window or "").strip()
+        if not text:
+            return None
+        try:
+            window = parse_window(text)
+            zone(cfg.timezone)
+        except ValueError as e:
+            key = ("quiet", cfg.dev_eui, text, cfg.timezone)
+            if key not in self._warned_windows:
+                self._warned_windows.add(key)
+                log.error("device %s (%s): %s; battery alarms are sent at any time until it is fixed",
+                          cfg.dev_eui, cfg.name, e)
+            return None
+        return window
+
     def _should_notify(self, cfg: DeviceConfig, ts: datetime, t, state: AlarmState) -> tuple[bool, str]:
         """(send, note): outside the device's alarm window a windowed alarm is not
         sent (the event is still logged, with the note). A clear follows its fire:
-        it is dropped only if that fire was suppressed."""
+        it is dropped only if that fire was suppressed. Battery alarms (not windowed
+        kinds) have their own nightly quiet window with the same semantics."""
+        battery = self._battery_group(str(t.kind))
         if not t.active:
             if t.kind in state.suppressed:
                 state.suppressed.discard(t.kind)
+                if battery:
+                    return False, "ej skickat: batterilarm pausat nattetid"
                 return False, "ej skickat: larmet var utanför larmtid"
+            return True, ""
+        if battery and not self._windowed(cfg, str(t.kind)):
+            # a battery kind not explicitly listed in alarm_window_kinds gets the
+            # nightly quiet window instead of the alarm window
+            quiet = self._quiet_window(cfg)
+            if quiet is not None and quiet.contains(local_time(ts, cfg.timezone)):
+                state.suppressed.add(t.kind)
+                return False, f"batterilarm pausat nattetid {quiet}, ej skickat"
             return True, ""
         window = self._window(cfg)
         if window is None or not self._windowed(cfg, str(t.kind)):

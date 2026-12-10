@@ -230,9 +230,10 @@ _V_EPS = 1e-9
 def _batt_low_release(cfg: DeviceConfig, frame: Frame, obj: dict) -> bool:
     """Hysteresis: once low, the alarm holds until the voltage is back above
     the warning limit by batt_alarm_hysteresis_v. Escalating further (status
-    "empty") is not recovery: the escalation path drops this alarm instead. A
-    frame without a voltage says nothing about the battery, so it holds the
-    alarm (a dead device is the watchdog's business)."""
+    "empty") is not recovery either: the group rule keeps this alarm latched
+    while battery_empty reports the worse level. A frame without a voltage
+    says nothing about the battery, so it holds the alarm (a dead device is
+    the watchdog's business)."""
     v = frame.values.get("battery_voltage")
     if v is None:
         return False
@@ -447,11 +448,15 @@ class AlarmState:
             if t.kind not in self.active:
                 transitions.append(t)
                 self.last_detail[t.kind] = t.detail
-        for kind in self.active - now_active:
+        for kind in sorted(self.active - now_active, key=lambda k: k.value):
             # escalation within a group (battery low <-> empty) is not a clear:
-            # suppress the "OK" notification while the other severity fires
+            # suppress the "OK" notification while the other severity fires, and
+            # keep this severity latched — dropping it here would re-raise it on
+            # every de-escalation, and a dying battery flapping at the band
+            # boundary (3.2 V) would re-notify on each crossing
             group = _group(registry, kind)
             if group and any(_group(registry, t.kind) == group for t in fired):
+                now_active.add(kind)
                 self.last_detail.pop(kind, None)
                 continue
             transitions.append(Transition(kind, False, clear_detail(kind, cfg, frame, registry)))

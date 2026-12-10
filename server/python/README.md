@@ -197,6 +197,22 @@ Only notify inside a daily time window, per device (or per type / for all in
 - Planned: in the config rework (ARCHITECTURE.md §13) this becomes a per-recipient
   `hours` filter, so one device can alert different recipients at different times.
 
+### Battery quiet window (`battery_quiet_window`)
+
+Health alarms always notify — `alarm_window` never applies to them. Battery
+alarms (`battery_low`/`battery_empty`) get their own nightly pause instead, same
+`"HH:MM-HH:MM"` format and semantics as `alarm_window` (overnight ok, empty =
+always send, bad value = logged + treated as "always", clear follows its fire):
+
+```json
+"defaults": {"battery_quiet_window": "23:00-07:00"}
+```
+
+Inside the window the battery alarm is still evaluated and logged (with
+`(batterilarm pausat nattetid …, ej skickat)` in the detail) — a dying battery
+should not page anyone at 3 AM. A battery kind explicitly listed in
+`alarm_window_kinds` is governed by `alarm_window` instead.
+
 ### Every device needs its own `devices` entry for notifications
 
 ntfy topic and Pushover credentials are **per-device config**, not part of the
