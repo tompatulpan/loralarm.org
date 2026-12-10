@@ -167,7 +167,7 @@ sudo systemctl enable --now loralarm
 journalctl -u loralarm -f     # "service running", sedan en rad per uplink
 ```
 
-Redigera `/etc/systemd/system/loralarm.service` innan du startar tjänsten: mallen utgår från en annan katalogstruktur. Sätt `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, peka `ExecStart` på `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, byt exempel-IP:n `192.168.2.26` (`--mqtt`, `--ntfy-url`), sätt `--static /opt/loralarm/loralarm.org/PWA/web` och ändra `ReadOnlyPaths` till `/opt/loralarm`. Skapa `/etc/loralarm/devices.json` och `/etc/loralarm/mqtt.pass` samt `/var/lib/loralarm` som ägs av `loralarm`.
+Redigera `/etc/systemd/system/loralarm.service` innan du startar tjänsten: mallen utgår från en annan katalogstruktur. Sätt `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, peka `ExecStart` på `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, byt adressen i `--mqtt` och `--ntfy-url` till din egen server, sätt `--static` till `/opt/loralarm/loralarm.org/PWA/web` och ändra `ReadOnlyPaths` till `/opt/loralarm`. Skapa `/etc/loralarm/devices.json` och `/etc/loralarm/mqtt.pass` samt `/var/lib/loralarm` som ägs av `loralarm`.
 
 Mer detaljer: [server/python/README.md](https://github.com/tompatulpan/loralarm.org/blob/main/server/python/README.md) och driftsättningsguiden i `server/deploy/`.
 

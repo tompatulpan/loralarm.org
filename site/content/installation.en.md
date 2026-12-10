@@ -167,7 +167,7 @@ sudo systemctl enable --now loralarm
 journalctl -u loralarm -f     # "service running", then one line per uplink
 ```
 
-Before enabling the service, edit `/etc/systemd/system/loralarm.service`: the template assumes a different layout. Set `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, point `ExecStart` at `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, replace the example IP `192.168.2.26` (`--mqtt`, `--ntfy-url`), set `--static /opt/loralarm/loralarm.org/PWA/web`, and change `ReadOnlyPaths` to `/opt/loralarm`. Create `/etc/loralarm/devices.json` and `/etc/loralarm/mqtt.pass`, plus `/var/lib/loralarm` owned by `loralarm`.
+Before enabling the service, edit `/etc/systemd/system/loralarm.service`: the template assumes a different layout. Set `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, point `ExecStart` at `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, change the address in `--mqtt` and `--ntfy-url` to your own server, set `--static` to `/opt/loralarm/loralarm.org/PWA/web`, and change `ReadOnlyPaths` to `/opt/loralarm`. Create `/etc/loralarm/devices.json` and `/etc/loralarm/mqtt.pass`, plus `/var/lib/loralarm` owned by `loralarm`.
 
 More detail: [server/python/README.md](https://github.com/tompatulpan/loralarm.org/blob/main/server/python/README.md) and the deployment guide in `server/deploy/`.
 
