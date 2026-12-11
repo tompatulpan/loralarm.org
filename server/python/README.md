@@ -210,8 +210,12 @@ always send, bad value = logged + treated as "always", clear follows its fire):
 
 Inside the window the battery alarm is still evaluated and logged (with
 `(batterilarm pausat nattetid …, ej skickat)` in the detail) — a dying battery
-should not page anyone at 3 AM. A battery kind explicitly listed in
-`alarm_window_kinds` is governed by `alarm_window` instead.
+should not page anyone at 3 AM. The pause is a delay, not a drop: if the alarm is
+still active at the first uplink after the window it is notified then (worst level
+only, with `(skickat efter batteripausen)` in the log), and its recovery is sent as
+usual. When low and empty recover together, they are both logged but notify once.
+A battery kind explicitly listed in `alarm_window_kinds` is governed by
+`alarm_window` instead (no deferred send; the alarm window semantics apply).
 
 ### Every device needs its own `devices` entry for notifications
 

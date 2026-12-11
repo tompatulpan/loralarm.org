@@ -76,6 +76,7 @@ class Transition:
     kind: AlarmKind
     active: bool             # True = alarm fired, False = cleared
     detail: str
+    notify: bool = True      # False = logged only (a group's other clears already notify)
 
 
 def format_duration(td: timedelta) -> str:
@@ -457,12 +458,32 @@ class AlarmState:
             group = _group(registry, kind)
             if group and any(_group(registry, t.kind) == group for t in fired):
                 now_active.add(kind)
-                self.last_detail.pop(kind, None)
                 continue
             transitions.append(Transition(kind, False, clear_detail(kind, cfg, frame, registry)))
             self.last_detail.pop(kind, None)
+        self._notify_group_clear_once(registry, transitions)
         self.active = now_active
         return frame, transitions
+
+    @staticmethod
+    def _notify_group_clear_once(registry: Registry, transitions: list[Transition]) -> None:
+        """A latched group (battery low + empty) that recovers clears every member
+        in one frame: all clears are logged, but only the first-registered rule's
+        notifies — one "OK" message instead of one per severity."""
+        order = {r.kind: i for i, r in enumerate(registry.rules())}
+        leader: dict[str, Transition] = {}
+        for t in transitions:
+            group = None if t.active else _group(registry, t.kind)
+            if not group:
+                continue
+            first = leader.get(group)
+            if first is None:
+                leader[group] = t
+            elif order.get(t.kind, len(order)) < order.get(first.kind, len(order)):
+                first.notify = False
+                leader[group] = t
+            else:
+                t.notify = False
 
     def _motion_event(self, cfg: DeviceConfig, up: Uplink) -> Transition | None:
         """Event-mode motion: the firmware sends motion_alert=1 in one frame per

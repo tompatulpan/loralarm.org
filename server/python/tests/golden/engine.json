@@ -303,20 +303,6 @@
    {
     "active": false,
     "channel": "ntfy",
-    "message": "🔌 Batteri OK: Door1 — 2.95 V ≥ tomt 2.2 V",
-    "target": "door1",
-    "title": "loralarm Door1"
-   },
-   {
-    "active": false,
-    "channel": "pushover",
-    "message": "🔌 Batteri OK: Door1 — 2.95 V ≥ tomt 2.2 V",
-    "target": "Door1",
-    "title": "loralarm Door1"
-   },
-   {
-    "active": false,
-    "channel": "ntfy",
     "message": "💚 Batteri OK: Door1 — 2.95 V > varningsgräns 2.5 V",
     "target": "door1",
     "title": "loralarm Door1"
@@ -701,20 +687,6 @@
     "active": true,
     "channel": "pushover",
     "message": "🪫 BATTERI TOMT: sensor3 — 3.10 V (0.0 %) < tomt 3.2 V",
-    "target": "sensor3",
-    "title": "loralarm sensor3"
-   },
-   {
-    "active": false,
-    "channel": "ntfy",
-    "message": "🔌 Batteri OK: sensor3 — 3.90 V ≥ tomt 3.2 V",
-    "target": "sensor3",
-    "title": "loralarm sensor3"
-   },
-   {
-    "active": false,
-    "channel": "pushover",
-    "message": "🔌 Batteri OK: sensor3 — 3.90 V ≥ tomt 3.2 V",
     "target": "sensor3",
     "title": "loralarm sensor3"
    },

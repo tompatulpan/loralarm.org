@@ -31,7 +31,7 @@ from typing import Any
 
 from . import mqttclient
 from .actions import ActionSet, replaces_pulse
-from .alarms import AlarmKind, AlarmState, format_duration
+from .alarms import AlarmKind, AlarmState, Transition, format_duration
 from .config import Config, DeviceConfig
 from .downlink import (DEFAULT_DL_TOPIC, Downlink, DownlinkSender, desired_frames,
                        parse_command_message, wire_to_hz)
@@ -319,6 +319,8 @@ class Engine:
                 print(f"    >>> {self.registry.label_for(t.kind)}: {'LARM' if t.active else 'återställt'} — {t.detail}",
                       flush=True)
                 self._emit(cfg, up.time, t, state)
+            if enforce:
+                self._release_quiet_battery(cfg, up.time, state)
             state.suppressed.intersection_update(state.active)
             self._persist(up.dev_eui, state)
             # last: a downlink problem must never cost an alarm notification
@@ -729,24 +731,27 @@ class Engine:
             except Exception:
                 log.exception("could not log the failed downlink command")
 
-    def _window(self, cfg: DeviceConfig) -> Window | None:
-        """The device's alarm window; None = always notify (no window set, or an
-        invalid one, which is reported once per device — a typo must never
-        silence alarms)."""
-        text = (cfg.alarm_window or "").strip()
+    def _parse_window(self, cfg: DeviceConfig, text: str, what: str) -> Window | None:
+        """Parse a window setting; None = always notify (empty, or an invalid one,
+        which is reported once per device — a typo must never silence alarms)."""
+        text = (text or "").strip()
         if not text:
             return None
         try:
             window = parse_window(text)
             zone(cfg.timezone)
         except ValueError as e:
-            key = (cfg.dev_eui, text, cfg.timezone)
+            key = (what, cfg.dev_eui, text, cfg.timezone)
             if key not in self._warned_windows:
                 self._warned_windows.add(key)
-                log.error("device %s (%s): %s; alarms are sent at any time until it is fixed",
-                          cfg.dev_eui, cfg.name, e)
+                log.error("device %s (%s): %s; %s are sent at any time until it is fixed",
+                          cfg.dev_eui, cfg.name, e, what)
             return None
         return window
+
+    def _window(self, cfg: DeviceConfig) -> Window | None:
+        """The device's alarm window (None = always notify)."""
+        return self._parse_window(cfg, cfg.alarm_window, "alarms")
 
     def _windowed(self, cfg: DeviceConfig, kind: str) -> bool:
         """Does the alarm window apply to this alarm kind of this device?"""
@@ -761,23 +766,32 @@ class Engine:
         return rule is not None and rule.group == "battery"
 
     def _quiet_window(self, cfg: DeviceConfig) -> Window | None:
-        """The device's battery quiet window; None = always notify (no window set,
-        or an invalid one, which is reported once per device — a typo must never
-        silence battery alarms)."""
-        text = (cfg.battery_quiet_window or "").strip()
-        if not text:
-            return None
-        try:
-            window = parse_window(text)
-            zone(cfg.timezone)
-        except ValueError as e:
-            key = ("quiet", cfg.dev_eui, text, cfg.timezone)
-            if key not in self._warned_windows:
-                self._warned_windows.add(key)
-                log.error("device %s (%s): %s; battery alarms are sent at any time until it is fixed",
-                          cfg.dev_eui, cfg.name, e)
-            return None
-        return window
+        """The device's battery quiet window (None = always notify)."""
+        return self._parse_window(cfg, cfg.battery_quiet_window, "battery alarms")
+
+    def _quiet_battery(self, cfg: DeviceConfig, kind: str) -> bool:
+        """Is this a battery alarm governed by the quiet window (rather than by
+        alarm_window, which a battery kind listed in alarm_window_kinds uses)?"""
+        return self._battery_group(kind) and not self._windowed(cfg, kind)
+
+    def _release_quiet_battery(self, cfg: DeviceConfig, ts: datetime, state: AlarmState) -> None:
+        """Battery alarms are paused at night, not dropped: once an uplink arrives
+        outside the quiet window, a still-active alarm that was held back is
+        notified (the worst level only), so a battery that went low overnight is
+        never left unreported. Its later clear is then sent as usual."""
+        held = [k for k in state.suppressed
+                if k in state.active and self._quiet_battery(cfg, str(k))]
+        if not held:
+            return
+        quiet = self._quiet_window(cfg)
+        if quiet is not None and quiet.contains(local_time(ts, cfg.timezone)):
+            return
+        rules = {str(r.kind): i for i, r in enumerate(self.registry.rules())}
+        held.sort(key=lambda k: rules.get(str(k), 0))
+        state.suppressed.difference_update(held)
+        worst = held[-1]
+        self._emit(cfg, ts, Transition(worst, True, state.last_detail.get(worst, "")), state,
+                   note="skickat efter batteripausen")
 
     def _should_notify(self, cfg: DeviceConfig, ts: datetime, t, state: AlarmState) -> tuple[bool, str]:
         """(send, note): outside the device's alarm window a windowed alarm is not
@@ -788,17 +802,20 @@ class Engine:
         if not t.active:
             if t.kind in state.suppressed:
                 state.suppressed.discard(t.kind)
-                if battery:
+                if self._quiet_battery(cfg, str(t.kind)):
                     return False, "ej skickat: batterilarm pausat nattetid"
                 return False, "ej skickat: larmet var utanför larmtid"
             return True, ""
-        if battery and not self._windowed(cfg, str(t.kind)):
+        if self._quiet_battery(cfg, str(t.kind)):
             # a battery kind not explicitly listed in alarm_window_kinds gets the
             # nightly quiet window instead of the alarm window
             quiet = self._quiet_window(cfg)
             if quiet is not None and quiet.contains(local_time(ts, cfg.timezone)):
                 state.suppressed.add(t.kind)
                 return False, f"batterilarm pausat nattetid {quiet}, ej skickat"
+            # the user hears about this level, so the group's recovery notice
+            # (sent once, by its first rule) must not be dropped with a held peer
+            state.suppressed -= {k for k in state.suppressed if self._battery_group(str(k))}
             return True, ""
         window = self._window(cfg)
         if window is None or not self._windowed(cfg, str(t.kind)):
@@ -905,11 +922,16 @@ class Engine:
                 continue
             self._set_armed_locked(dev_eui, True, None, user="watchdog")
 
-    def _emit(self, cfg, ts: datetime, t, state: AlarmState) -> None:
+    def _emit(self, cfg, ts: datetime, t, state: AlarmState, note: str = "") -> None:
         # log first so the row id exists, then notify with it; each step
         # isolated: a DB failure must still notify, with event_id=None
-        # (the notifier only enqueues, so it cannot block either)
-        send, note = self._should_notify(cfg, ts, t, state)
+        # (the notifier only enqueues, so it cannot block either).
+        # A non-empty `note` on entry means the caller already decided to send.
+        if note:
+            send = True
+        else:
+            send, note = self._should_notify(cfg, ts, t, state)
+        send = send and t.notify
         if send and not self.is_armed(cfg.dev_eui):
             # disarmed: suppress fan-out only; the event is still logged below
             send = False

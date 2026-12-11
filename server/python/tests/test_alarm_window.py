@@ -309,6 +309,46 @@ class BatteryQuietWindowTest(unittest.TestCase):
         engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
         self.assertEqual(sent(notifier), [("battery_low", True)])
 
+    def test_alarm_that_started_at_night_is_sent_after_the_window(self):
+        engine, notifier, log = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q + 60))           # still night: nothing yet
+        self.assertEqual(notifier.calls, [])
+        engine.on_uplink(batt_uplink(3.4, DAY + 86400))            # next afternoon
+        self.assertEqual(sent(notifier), [("battery_low", True)])
+        self.assertIn("skickat efter batteripausen", rows(log)[-1][2])
+        engine.on_uplink(batt_uplink(3.4, DAY + 86400 + 60))       # sent once only
+        self.assertEqual(len(notifier.calls), 1)
+        engine.on_uplink(batt_uplink(3.9, DAY + 86400 + 120))      # its recovery is sent
+        self.assertEqual(sent(notifier), [("battery_low", True), ("battery_low", False)])
+
+    def test_only_the_worst_level_is_sent_after_the_window(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
+        engine.on_uplink(batt_uplink(3.1, NIGHT_Q + 60))
+        engine.on_uplink(batt_uplink(3.1, DAY + 86400))
+        self.assertEqual(sent(notifier), [("battery_empty", True)])
+        engine.on_uplink(batt_uplink(3.9, DAY + 86400 + 60))       # one recovery notice for both
+        self.assertEqual(sent(notifier), [("battery_empty", True), ("battery_low", False)])
+
+    def test_recovery_notice_survives_a_night_held_lower_level(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q))                # low: held back
+        engine.on_uplink(batt_uplink(3.1, DAY + 86400))            # empty in daytime: sent at once
+        engine.on_uplink(batt_uplink(3.9, DAY + 86400 + 60))
+        self.assertEqual(sent(notifier)[-1], ("battery_low", False))
+
+    def test_battery_kind_in_alarm_window_kinds_follows_the_alarm_window(self):
+        engine, notifier, log = sensor_engine(battery_quiet_window=QUIET, alarm_window=NIGHT,
+                                              alarm_window_kinds=["battery_low"])
+        engine.on_uplink(batt_uplink(3.4, 0))                      # 16:33: outside alarm_window
+        self.assertEqual(notifier.calls, [])
+        engine.on_uplink(batt_uplink(3.4, 3600))                   # no release: not a quiet-window kind
+        self.assertEqual(notifier.calls, [])
+        engine.on_uplink(batt_uplink(3.9, 7200))
+        self.assertEqual(notifier.calls, [])
+        self.assertIn("ej skickat: larmet var utanför larmtid", rows(log)[-1][2])
+
 
 if __name__ == "__main__":
     unittest.main()
