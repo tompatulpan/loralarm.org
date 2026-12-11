@@ -319,8 +319,7 @@ class Engine:
                 print(f"    >>> {self.registry.label_for(t.kind)}: {'LARM' if t.active else 'återställt'} — {t.detail}",
                       flush=True)
                 self._emit(cfg, up.time, t, state)
-            if enforce:
-                self._release_quiet_battery(cfg, up.time, state)
+            self._release_quiet_battery(cfg, up.time, state)
             state.suppressed.intersection_update(state.active)
             self._persist(up.dev_eui, state)
             # last: a downlink problem must never cost an alarm notification
@@ -377,6 +376,9 @@ class Engine:
                     self._emit(cfg, now, t, state)
                     if t.active:
                         alarmed.append(dev_eui)
+                # here too, not only on uplinks: a sensor whose battery died in
+                # the night sends nothing more, and must still report why
+                self._release_quiet_battery(cfg, now, state)
                 state.suppressed.intersection_update(state.active)
                 self._persist(dev_eui, state)
         return alarmed
@@ -774,31 +776,39 @@ class Engine:
         alarm_window, which a battery kind listed in alarm_window_kinds uses)?"""
         return self._battery_group(kind) and not self._windowed(cfg, kind)
 
-    def _release_quiet_battery(self, cfg: DeviceConfig, ts: datetime, state: AlarmState) -> None:
-        """Battery alarms are paused at night, not dropped: once an uplink arrives
-        outside the quiet window, a still-active alarm that was held back is
-        notified (the worst level only), so a battery that went low overnight is
-        never left unreported. Its later clear is then sent as usual."""
-        held = [k for k in state.suppressed
-                if k in state.active and self._quiet_battery(cfg, str(k))]
-        if not held:
-            return
+    def _in_battery_pause(self, cfg: DeviceConfig, ts: datetime) -> bool:
+        """Is `ts` inside the device's battery quiet window?"""
         quiet = self._quiet_window(cfg)
-        if quiet is not None and quiet.contains(local_time(ts, cfg.timezone)):
+        return quiet is not None and quiet.contains(local_time(ts, cfg.timezone))
+
+    def _release_quiet_battery(self, cfg: DeviceConfig, ts: datetime, state: AlarmState) -> None:
+        """Battery alarms are paused at night, not dropped: at the first uplink or
+        watchdog tick outside the quiet window, a still-active alarm that was held
+        back is notified, so a battery that went low overnight is never left
+        unreported — also when the sensor has gone silent since. Only the level
+        that reports now is sent (not one superseded within the group); its later
+        clear is then sent as usual."""
+        held = sorted((k for k in state.suppressed
+                       if k in state.active and self._quiet_battery(cfg, str(k))),
+                      key=lambda k: k.value)
+        if not held or self._in_battery_pause(cfg, ts):
             return
-        rules = {str(r.kind): i for i, r in enumerate(self.registry.rules())}
-        held.sort(key=lambda k: rules.get(str(k), 0))
         state.suppressed.difference_update(held)
-        worst = held[-1]
-        self._emit(cfg, ts, Transition(worst, True, state.last_detail.get(worst, "")), state,
-                   note="skickat efter batteripausen")
+        for kind in held:
+            if kind in state.superseded:
+                continue
+            detail = state.last_detail.get(kind, "")
+            print(f"{ts:%Y-%m-%d %H:%M:%S} {cfg.name:<10} "
+                  f">>> {self.registry.label_for(kind)}: LARM — {detail}", flush=True)
+            self._emit(cfg, ts, Transition(kind, True, detail), state,
+                       note="skickat efter batteripausen")
 
     def _should_notify(self, cfg: DeviceConfig, ts: datetime, t, state: AlarmState) -> tuple[bool, str]:
         """(send, note): outside the device's alarm window a windowed alarm is not
         sent (the event is still logged, with the note). A clear follows its fire:
         it is dropped only if that fire was suppressed. Battery alarms (not windowed
-        kinds) have their own nightly quiet window with the same semantics."""
-        battery = self._battery_group(str(t.kind))
+        kinds) have their own nightly quiet window: a fire inside it is held back
+        and sent after the window (_release_quiet_battery) if still active."""
         if not t.active:
             if t.kind in state.suppressed:
                 state.suppressed.discard(t.kind)
@@ -809,10 +819,9 @@ class Engine:
         if self._quiet_battery(cfg, str(t.kind)):
             # a battery kind not explicitly listed in alarm_window_kinds gets the
             # nightly quiet window instead of the alarm window
-            quiet = self._quiet_window(cfg)
-            if quiet is not None and quiet.contains(local_time(ts, cfg.timezone)):
+            if self._in_battery_pause(cfg, ts):
                 state.suppressed.add(t.kind)
-                return False, f"batterilarm pausat nattetid {quiet}, ej skickat"
+                return False, f"batterilarm pausat nattetid {self._quiet_window(cfg)}, ej skickat"
             # the user hears about this level, so the group's recovery notice
             # (sent once, by its first rule) must not be dropped with a held peer
             state.suppressed -= {k for k in state.suppressed if self._battery_group(str(k))}
@@ -892,15 +901,27 @@ class Engine:
             except Exception:
                 log.exception("enqueue armed notification failed for %s", dev_eui)
         if armed and old and self.notifier:
-            # re-arm with a condition still active: notify it again
+            # re-arm with a condition still active: notify it again — the level
+            # that reports now, not one only latched by its group. A battery
+            # alarm inside its quiet window waits for the end of the window
+            # (_release_quiet_battery): a snooze that expires at 3 AM must not
+            # page about a battery either
             state = old[1]
-            for kind in sorted(state.active, key=lambda k: k.value):
+            now = utc_now()
+            deferred = False
+            for kind in sorted(state.active - state.superseded, key=lambda k: k.value):
+                if self._quiet_battery(cfg, kind.value) and self._in_battery_pause(cfg, now):
+                    state.suppressed.add(kind)
+                    deferred = True
+                    continue
                 try:
                     self.notifier.notify(cfg, kind.value, True,
                                          state.last_detail.get(kind, ""),
                                          registry=self.registry, event_id=None)
                 except Exception:
                     log.exception("re-notify of %s failed for %s", kind.value, dev_eui)
+            if deferred:
+                self._persist(dev_eui, state)
 
     def _rearm_expired_snoozes(self, now: datetime) -> None:
         """Watchdog tick: re-arm devices whose snooze expired and emit the
@@ -931,7 +952,10 @@ class Engine:
             send = True
         else:
             send, note = self._should_notify(cfg, ts, t, state)
-        send = send and t.notify
+        if send and not t.notify:
+            # one recovery notice per group: this clear is logged only
+            send = False
+            note = "ej skickat: återställningen aviseras en gång"
         if send and not self.is_armed(cfg.dev_eui):
             # disarmed: suppress fan-out only; the event is still logged below
             send = False
@@ -959,11 +983,20 @@ class Engine:
     def snapshot(self) -> dict[str, Any]:
         """Lock-protected in-memory copy of the fleet for the web API. Fast:
         no I/O under the lock, so a slow DB commit or a web request can never
-        delay alarm evaluation; mutating the result does not touch the engine."""
+        delay alarm evaluation; mutating the result does not touch the engine.
+
+        `active` lists the alarms that report: a severity only latched by its
+        group (`superseded`) is left out, so the web shows "battery low", not
+        also a stale "battery empty", once the battery is back in the low band."""
         with self._lock:
             return {dev_eui: {"name": cfg.name, "family": cfg.family,
-                              "state": state.snapshot()}
+                              "state": self._reported(state.snapshot())}
                     for dev_eui, (cfg, state) in self.devices.items()}
+
+    @staticmethod
+    def _reported(snap: dict[str, Any]) -> dict[str, Any]:
+        snap["active"] = [k for k in snap["active"] if k not in snap["superseded"]]
+        return snap
 
     def _persist(self, dev_eui: str, state: AlarmState) -> None:
         if self.event_log:

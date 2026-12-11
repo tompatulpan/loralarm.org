@@ -210,12 +210,15 @@ always send, bad value = logged + treated as "always", clear follows its fire):
 
 Inside the window the battery alarm is still evaluated and logged (with
 `(batterilarm pausat nattetid …, ej skickat)` in the detail) — a dying battery
-should not page anyone at 3 AM. The pause is a delay, not a drop: if the alarm is
-still active at the first uplink after the window it is notified then (worst level
-only, with `(skickat efter batteripausen)` in the log), and its recovery is sent as
-usual. When low and empty recover together, they are both logged but notify once.
-A battery kind explicitly listed in `alarm_window_kinds` is governed by
-`alarm_window` instead (no deferred send; the alarm window semantics apply).
+should not page anyone at 3 AM. The pause is a delay, not a drop: an alarm that is
+still active when the window ends is notified then — at the next uplink or
+watchdog tick (`--watchdog-interval`, 300 s), so also for a sensor that has gone
+silent since, with the latest reading and `(skickat efter batteripausen)` in the
+log — and its recovery is sent as usual. Only the level that reports now is sent
+(see Battery alarms below). Re-arming a device inside the window (a snooze that
+expires at night) defers its battery alarm the same way. A battery kind explicitly
+listed in `alarm_window_kinds` is governed by `alarm_window` instead (no deferred
+send; the alarm window semantics apply).
 
 ### Every device needs its own `devices` entry for notifications
 
@@ -585,10 +588,22 @@ Example: `batt_warn_v: 2.9`, `batt_alarm_hysteresis_v: 0.1` fires `battery_low`
 at 2.9 V and clears only above 3.0 V — without it, a cell resting at 2.90–2.91 V
 fires and clears alternating uplinks. Production sets it **once in `defaults`**
 (`0.1` = 100 mV fleet-wide); a `families` or device entry can still override
-where a chemistry needs a different margin. Escalation still wins over
-hysteresis: low → empty is reported once (no misleading "OK" in between), and on
-recovery `battery_empty` stays active until the voltage is back at `batt_empty_v` +
-hysteresis, with `battery_low` reporting the intermediate level.
+where a chemistry needs a different margin.
+
+`battery_low` and `battery_empty` are one escalation group — the battery is
+reported as one condition, not two:
+
+- low → empty is reported once, with no misleading "OK" in between, and both
+  stay active until the battery has recovered completely (above `batt_warn_v` +
+  hysteresis). A voltage flapping around `batt_empty_v` therefore notifies once,
+  not on every crossing.
+- Only the level that reports now is shown in the web app and re-notified on
+  re-arm. `battery_empty` reports while empty and until the voltage is back at
+  `batt_empty_v` + hysteresis (in that narrow band `battery_low` reports too);
+  from there `battery_low` reports alone and `battery_empty` is only latched in
+  the background.
+- On recovery both clears are logged, but one "Batteri OK" is sent (the other
+  row says `ej skickat: återställningen aviseras en gång`).
 
 A frame without `battery_voltage` neither fires nor clears a battery alarm: an
 active alarm is held until a real reading is back above its clear limit (a dead

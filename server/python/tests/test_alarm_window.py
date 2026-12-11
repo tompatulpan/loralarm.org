@@ -249,6 +249,11 @@ def batt_uplink(v: float, offset: int = 0):
     return make_uplink(obj=sensor_obj(battery_voltage=v), time=T0 + timedelta(seconds=offset))
 
 
+def at(offset: int):
+    """The engine's wall clock (watchdog tick, re-arm) at T0 + offset seconds."""
+    return mock.patch("loralarm.service.utc_now", return_value=T0 + timedelta(seconds=offset))
+
+
 class BatteryQuietWindowTest(unittest.TestCase):
     """battery_quiet_window: battery_low/battery_empty are evaluated and logged at
     any hour, but the notification is paused inside the nightly window."""
@@ -314,8 +319,9 @@ class BatteryQuietWindowTest(unittest.TestCase):
         engine.on_uplink(batt_uplink(3.4, NIGHT_Q))
         engine.on_uplink(batt_uplink(3.4, NIGHT_Q + 60))           # still night: nothing yet
         self.assertEqual(notifier.calls, [])
-        engine.on_uplink(batt_uplink(3.4, DAY + 86400))            # next afternoon
+        engine.on_uplink(batt_uplink(3.45, DAY + 86400))           # next afternoon
         self.assertEqual(sent(notifier), [("battery_low", True)])
+        self.assertIn("3.45 V", notifier.calls[0][3])              # the reading of now, not of the night
         self.assertIn("skickat efter batteripausen", rows(log)[-1][2])
         engine.on_uplink(batt_uplink(3.4, DAY + 86400 + 60))       # sent once only
         self.assertEqual(len(notifier.calls), 1)
@@ -348,6 +354,56 @@ class BatteryQuietWindowTest(unittest.TestCase):
         engine.on_uplink(batt_uplink(3.9, 7200))
         self.assertEqual(notifier.calls, [])
         self.assertIn("ej skickat: larmet var utanför larmtid", rows(log)[-1][2])
+
+    def test_sensor_that_went_silent_in_the_night_still_reports_its_battery(self):
+        # the watchdog releases the held alarm: a dead battery sends no more uplinks
+        engine, notifier, log = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.1, NIGHT_Q))                # 23:33, then silence
+        with at(NIGHT_Q + 3600):                                   # 00:33: still paused
+            engine.watchdog_tick()
+        self.assertEqual(notifier.calls, [])
+        with at(NIGHT_Q + 8 * 3600):                               # 07:33
+            engine.watchdog_tick()
+            engine.watchdog_tick()                                 # once only
+        self.assertEqual(sent(notifier), [("battery_empty", True)])
+        self.assertIn("skickat efter batteripausen", rows(log)[-1][2])
+
+    def test_only_the_reporting_level_is_sent_after_the_window(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.1, NIGHT_Q))                # empty
+        engine.on_uplink(batt_uplink(3.4, NIGHT_Q + 60))           # back in the low band
+        engine.on_uplink(batt_uplink(3.4, DAY + 86400))
+        self.assertEqual(sent(notifier), [("battery_low", True)])
+
+    def test_rearm_reports_the_current_level_only(self):
+        engine, notifier, _ = sensor_engine()
+        for i, v in enumerate((3.4, 3.1, 3.4)):                    # empty is only latched now
+            engine.on_uplink(batt_uplink(v, i * 60))
+        self.assertEqual(engine.snapshot()[DEV_EUI]["state"]["active"], ["battery_low"])
+        engine.set_armed(DEV_EUI, False, user="t")
+        notifier.calls.clear()
+        engine.set_armed(DEV_EUI, True, user="t")
+        self.assertEqual(sent(notifier), [("armed", True), ("battery_low", True)])
+
+    def test_rearm_in_the_quiet_window_waits_for_its_end(self):
+        engine, notifier, _ = sensor_engine(battery_quiet_window=QUIET)
+        engine.on_uplink(batt_uplink(3.4, DAY))
+        engine.set_armed(DEV_EUI, False, user="t")
+        notifier.calls.clear()
+        with at(NIGHT_Q):                                          # e.g. a snooze expiring at night
+            engine.set_armed(DEV_EUI, True, user="t")
+        self.assertEqual(sent(notifier), [("armed", True)])
+        with at(NIGHT_Q + 8 * 3600):
+            engine.watchdog_tick()
+        self.assertEqual(sent(notifier), [("armed", True), ("battery_low", True)])
+
+    def test_clear_logged_only_says_so(self):
+        engine, _, log = sensor_engine()
+        for i, v in enumerate((3.4, 3.1, 3.9)):
+            engine.on_uplink(batt_uplink(v, i * 60))
+        details = {kind: detail for kind, active, detail in rows(log) if not active}
+        self.assertIn("ej skickat: återställningen aviseras en gång", details["battery_empty"])
+        self.assertNotIn("ej skickat", details["battery_low"])
 
 
 if __name__ == "__main__":

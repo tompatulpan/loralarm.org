@@ -94,7 +94,8 @@ class DeviceConfig:
     # alarm_window (they are not "windowed" kinds): this is their own daily
     # quiet window, "HH:MM-HH:MM" in `timezone` (overnight allowed, e.g.
     # "23:00-07:00"); empty = always notify. Inside it the alarm is still
-    # evaluated and logged but not sent. See schedule.py.
+    # evaluated and logged, and notified when the window ends if it is still
+    # active. See schedule.py.
     battery_quiet_window: str = ""
     timezone: str = "Europe/Stockholm"
     application_id: str = ""            # ChirpStack application UUID; needed for the downlink

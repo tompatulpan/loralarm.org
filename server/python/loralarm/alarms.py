@@ -108,8 +108,11 @@ class AlarmRule:
     clear(cfg, frame) builds the clear text from the *current* frame.
     `device_kinds` limits the rule to those `DeviceConfig.kind` values
     (None = every kind). `group` ties severities of one quantity together:
-    moving within a group is an escalation, not a clear. Rule-specific
-    thresholds belong in `cfg.params` ("params" in devices.json).
+    moving within a group is an escalation, not a clear — the members stay
+    active until the whole group recovers, and the group's recovery is
+    notified once, by the clear of its first-registered rule. Register the
+    mildest severity first: its clear is the one that means "all OK".
+    Rule-specific thresholds belong in `cfg.params` ("params" in devices.json).
     """
     kind: AlarmKind
     label: str
@@ -243,10 +246,11 @@ def _batt_low_release(cfg: DeviceConfig, frame: Frame, obj: dict) -> bool:
 
 
 def _batt_empty_release(cfg: DeviceConfig, frame: Frame, obj: dict) -> bool:
-    """Hysteresis: once empty, the alarm holds until the voltage is back at
-    or above the empty limit plus batt_alarm_hysteresis_v. De-escalating into
-    the low band keeps it held (with the battery_low alarm reporting that
-    level) until the recovery is real. A frame without a voltage holds it."""
+    """Hysteresis: once empty, the alarm reports that level until the voltage
+    is back at or above the empty limit plus batt_alarm_hysteresis_v; from
+    there battery_low reports and this alarm is only latched (superseded) by
+    the group rule until the whole group recovers. A frame without a voltage
+    holds it."""
     v = frame.values.get("battery_voltage")
     if v is None:
         return False
@@ -363,7 +367,7 @@ class AlarmState:
     # last_seen itself stays the honest uplink time, for the UI and the event log.
     silence_ref: datetime | None = None
     accel_baseline: dict[str, float] = field(default_factory=dict)  # EMA per axis, from non-alarming samples
-    last_detail: dict[AlarmKind, str] = field(default_factory=dict)  # fired detail, for the event log
+    last_detail: dict[AlarmKind, str] = field(default_factory=dict)  # detail of the latest frame the alarm fired in
     tilt_streak: int = 0                                            # consecutive tilted samples
     last_circuit_event: datetime | None = None                      # event-mode circuit dedup
     motion_events: list[datetime] = field(default_factory=list)     # event-mode motion: detections within the window
@@ -372,6 +376,10 @@ class AlarmState:
     # active alarms whose fire was NOT notified (outside the alarm window), so their
     # clear is not notified either; unknown = notify (fail safe, also for old snapshots)
     suppressed: set[AlarmKind] = field(default_factory=set)
+    # active alarms that are only latched by their group while another member
+    # reports the current level (battery_low while empty fires, battery_empty
+    # after de-escalating to low): not shown, not re-notified
+    superseded: set[AlarmKind] = field(default_factory=set)
     last_rssi: int | None = None
     last_snr: float | None = None
 
@@ -448,20 +456,34 @@ class AlarmState:
         for t in fired:
             if t.kind not in self.active:
                 transitions.append(t)
-                self.last_detail[t.kind] = t.detail
+            # kept current while the alarm fires: a later re-notification (re-arm,
+            # end of the battery quiet window) reports the latest reading
+            self.last_detail[t.kind] = t.detail
+        # members that are active on their own merit: firing, or held by their release
+        holders = set(now_active)
+        latched: set[AlarmKind] = set()
         for kind in sorted(self.active - now_active, key=lambda k: k.value):
             # escalation within a group (battery low <-> empty) is not a clear:
-            # suppress the "OK" notification while the other severity fires, and
-            # keep this severity latched — dropping it here would re-raise it on
-            # every de-escalation, and a dying battery flapping at the band
-            # boundary (3.2 V) would re-notify on each crossing
+            # suppress the "OK" notification while another severity fires or is
+            # still held by its hysteresis, and keep this severity latched —
+            # dropping it here would re-raise it on every de-escalation, and a
+            # dying battery flapping at the band boundary (3.2 V) would
+            # re-notify on each crossing
             group = _group(registry, kind)
-            if group and any(_group(registry, t.kind) == group for t in fired):
+            if group and any(_group(registry, k) == group for k in holders):
                 now_active.add(kind)
+                latched.add(kind)
                 continue
             transitions.append(Transition(kind, False, clear_detail(kind, cfg, frame, registry)))
             self.last_detail.pop(kind, None)
         self._notify_group_clear_once(registry, transitions)
+        # a latched member is superseded by the member(s) holding its group; a
+        # frame that latches nothing (no voltage: everything held) changes nothing
+        latched_groups = {_group(registry, k) for k in latched}
+        self.superseded |= latched
+        self.superseded -= {k for k in holders if _group(registry, k) in latched_groups}
+        self.superseded -= {t.kind for t in fired}
+        self.superseded &= now_active
         self.active = now_active
         return frame, transitions
 
@@ -592,6 +614,7 @@ class AlarmState:
             "motion_burst_active": self.motion_burst_active,
             "last_values": self.last_values,
             "suppressed": sorted(k.value for k in self.suppressed),
+            "superseded": sorted(k.value for k in self.superseded),
             "last_rssi": self.last_rssi,
             "last_snr": self.last_snr,
         }
@@ -612,5 +635,6 @@ class AlarmState:
         values = snap.get("last_values", {})
         self.last_values = dict(values) if isinstance(values, dict) else {}
         self.suppressed = {_known_kind(registry, v) for v in snap.get("suppressed", [])}
+        self.superseded = {_known_kind(registry, v) for v in snap.get("superseded", [])}
         self.last_rssi = snap.get("last_rssi")
         self.last_snr = snap.get("last_snr")
