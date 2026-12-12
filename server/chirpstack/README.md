@@ -19,7 +19,7 @@ custom RAK4631 frame.
 
 | File | Sensor | Uplink |
 |---|---|---|
-| `codecs/payload_codec_rak4631.js` | RAK4631 (Arduino/Android) | custom 14-byte binary frame |
+| `codecs/payload_codec_rak4631.js` | RAK4631 (Arduino) | custom 14-byte binary frame |
 | `codecs/payload_codec_rui3.js` | RUI3 | Cayenne LPP (`devices/rui3_sensor/app.h` channel map) |
 | `codecs/payload_codec_dragino_lds02.js` | Dragino LDS02 door switch | third-party format, fPort 10 (`DOOR_OPEN_STATUS`, `BAT_V`) |
 | `codecs/payload_codec_milesight_button_ws101.js` | Milesight WS101 smart button | vendor decoder, byte-identical copy (see *Licensing of the vendor codec* below); fPort 85, `button_event.status` = short/long/double press (captures in `fixtures/`) |

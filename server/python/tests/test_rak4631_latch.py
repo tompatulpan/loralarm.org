@@ -1,4 +1,4 @@
-"""RAK4631 (Android firmware ver32): status bit3 = low-battery latch, decoded by the codec as
+"""RAK4631 (Arduino firmware ver32): status bit3 = low-battery latch, decoded by the codec as
 `low_battery_shutdown`. The `battery_shutdown` rule (defined in families/rak3172.json) reads
 that field for every device kind "sensor", so a RAK4631 needs no rule of its own."""
 from __future__ import annotations

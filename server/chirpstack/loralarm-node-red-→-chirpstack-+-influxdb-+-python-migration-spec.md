@@ -75,7 +75,7 @@ Per uplink:
 
 1. Sensor → RAK gateway → ChirpStack (lora box, Debian, existing).
 2. ChirpStack decodes per device-profile codec (Cayenne LPP built-in for RUI3;
-   custom JS codec for the RAK4631 Android binary frame).
+   custom JS codec for the RAK4631 Arduino binary frame).
 3. ChirpStack writes decoded fields + metadata to InfluxDB (`device_frmpayload_data_*`,
    tags `dev_eui`, `device_name`, `application_name`, `f_port`), and publishes the uplink
    event to Mosquitto (`application/+/device/+/event/up`).
@@ -124,7 +124,7 @@ battery 3.0/2.5/2.2 V assumed, no settings or downlinks; **Browan TBWL100**
 water-leak sensor; **Milesight WS101** smart button, `ws101-decoder.js`). The two
 LoRaLarm firmware families:
 
-| | RUI3 sensors (e.g. RAK3172) | RAK4631 Android |
+| | RUI3 sensors (e.g. RAK3172) | RAK4631 Arduino |
 |---|---|---|
 | ChirpStack profile | RUI3 profile (Cayenne LPP) | RAK profile (custom JS codec) |
 | Sensor-data port | fPort 2 (Cayenne) | fPort 2 (14-byte binary custom frame) |

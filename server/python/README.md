@@ -146,7 +146,7 @@ and `tests/test_examples.py` keeps them loading and behaving as described.
 | File | Type | What it shows |
 |---|---|---|
 | [`examples/rak3172.example.json`](examples/rak3172.example.json) | RAK3172 (RUI3 / Cayenne, 3 V cell) | frost limit 2 °C, level-mode circuit, every motion detection alarms, settings pushed on connect: threshold 16, **10 Hz** → RUI3 ODR *index* 2, duration 1 |
-| [`examples/rak4631.example.json`](examples/rak4631.example.json) | RAK4631 (Android, LiPo) | `tk_correction_c` 8 °C, event-mode circuit, motion only after **3 detections within 30 s**, settings: threshold 8, **10 Hz** → register *code* 47, custom notification texts per alarm kind |
+| [`examples/rak4631.example.json`](examples/rak4631.example.json) | RAK4631 (Arduino, LiPo) | `tk_correction_c` 8 °C, event-mode circuit, motion only after **3 detections within 30 s**, settings: threshold 8, **10 Hz** → register *code* 47, custom notification texts per alarm kind |
 | [`examples/dragino_lds02.example.json`](examples/dragino_lds02.example.json) | Dragino LDS02 door switch | no settings or downlinks, 2 × AAA battery limits, open fires and closed clears with custom door texts, long watchdog (12 h, it only sends on change plus a heartbeat) |
 
 What every entry has in common: `family` is the ChirpStack device-profile name

@@ -121,7 +121,7 @@ class DeviceKindTest(unittest.TestCase):
 class ProfileRegistryTest(unittest.TestCase):
     def test_builtin_lookup_is_case_insensitive_with_aliases(self):
         self.assertEqual(get_profile("rak4631").name, "RAK4631")
-        self.assertEqual(get_profile("Android").name, "RAK4631")
+        self.assertEqual(get_profile("Arduino").name, "RAK4631")
         self.assertEqual(get_profile("RUI3").name, "RAK3172-BAT")
         self.assertEqual(get_profile("").name, "")
         self.assertEqual(get_profile("nope").name, "")

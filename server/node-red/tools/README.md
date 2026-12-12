@@ -16,7 +16,7 @@ python3 nodered_copy_flow.py ../components/flow_sensor_rui.json flow_sensor2_rui
 
 # new sensor 3 with deployment overrides
 python3 nodered_copy_flow.py ../components/flow_sensor_arduino_rak4631.json \
-    flow_sensor3_android.json --to 3 \
+    flow_sensor3.json --to 3 \
     --broker 192.168.2.26 --broker-port 1883 \
     --ntfy-base 127.0.0.1:8075 \
     --chirpstack-base localhost:8080 \
@@ -222,7 +222,7 @@ Then continue with the manual steps below.
    | Template value (sensor 1)   | Becomes (sensor N)    |
    |-----------------------------|-----------------------|
    | `Sensor1` / `sensor1` (tab name, deviceName, ntfy topic, env `dashboardName`) | `SensorN` / `sensorN` |
-   | `127.0.0.1:8075` (`LORALARM_NTFY_BASE`, Android `ntfyChannel`) | value of `--ntfy-base` |
+   | `127.0.0.1:8075` (`LORALARM_NTFY_BASE`, Arduino `ntfyChannel`) | value of `--ntfy-base` |
 
 5. **Deterministic node IDs**: Output is reproducible across runs for the
    same sensor number. The script derives node IDs from a SHA-1 hash of
@@ -236,7 +236,7 @@ Then continue with the manual steps below.
    sensors.csv` argument reads per-sensor settings from a CSV file with
    columns `n,devEui,ttnDeviceName,battFull,...` where `n` is the sensor
    number. This eliminates the need for manual entry of per-sensor values
-   after import for unified and RAK4631/Android flows.
+   after import for unified and RAK4631/Arduino flows.
 7. **Tab order offsetting**: Dashboard tab `order` values are offset by
    `(to_num - from_num)` to avoid collisions and ensure consistent ordering
    across sensors.
@@ -272,7 +272,7 @@ The script does **not** complete the deployment on its own:
   RAK4631, `sublarm` for RUI3 sensors.)
 
 - **Set the per-sensor values in the subflow instance env (RAK4631/
-  Android and unified flows)**: all per-sensor settings -- `devEui`,
+  Arduino and unified flows)**: all per-sensor settings -- `devEui`,
   `deviceName`, `dashboardName`, `ttnDeviceName`, `tilt_sense`, `Tk`,
   `ntfyChannel` and pushover `pushoverToken` / `pushoverUser` -- are
   read from the subflow instance env. You can pre-populate these using

@@ -69,7 +69,7 @@ Values layer **defaults < family < device**, the most specific one wins — Door
 | Directory | Contents |
 |---|---|
 | [`site/`](site/) | Source for the [loralarm.org](https://loralarm.org) website — Hugo, auto-published on Cloudflare Pages (see [`site/README.md`](site/README.md)) |
-| [`devices/`](devices/) | LoRa client firmware: [`rui3_sensor/`](devices/rui3_sensor/) (RAK3172/RAK4631 sensor firmware, Cayenne LPP) and [`android_rak4631/`](devices/android_rak4631/) (Arduino-based alarm node) |
+| [`devices/`](devices/) | LoRa client firmware: [`rui3_sensor/`](devices/rui3_sensor/) (RAK3172/RAK4631 sensor firmware, Cayenne LPP) and [`arduino_rak4631/`](devices/arduino_rak4631/) (Arduino-based alarm node) |
 | [`server/`](server/) | Server side: [`chirpstack/`](server/chirpstack/) (payload codecs, fixtures, migration spec), [`node-red/`](server/node-red/) (the original flow-based glue), [`python/`](server/python/) (the current `loralarm` service — ingest, alarm engine, notifications, downlinks) |
 | [`PWA/`](PWA/) | Design brief and mockups for the planned installable notification + fleet-status web app |
 | [`docs/`](docs/) | Project-wide diagrams and documentation |
@@ -105,7 +105,7 @@ See [`server/python/ARCHITECTURE.md`](server/python/ARCHITECTURE.md) for the des
 
 Already running [Meshtastic](https://meshtastic.org) on a RAK4631? Then half the work is done — it's the same board, and the nRF52840 + SX1262 radio it carries is exactly what LoRaLarm firmware expects. Flash the firmware over USB through the board's built-in bootloader, join it to your LoRaWAN gateway via OTAA, and you have a working sensor node for testing. Going back to Meshtastic is just a re-flash away.
 
-1. Build and flash the Arduino firmware from [`devices/android_rak4631/`](devices/android_rak4631/) to the RAK4631 over USB (Arduino IDE with the RAK nRF52 board package and the `SX126x-Arduino` and `SparkFun LIS3DH` libraries). Copy `example.secrets.h` to `secrets.h` and fill in the OTAA credentials (`NODE_DEVICE_EUI`, `NODE_APP_EUI`, `NODE_APP_KEY`, with `DO_OTAA` set to `true`). The region is hard-coded to EU868 in `lora_handler.cpp`; change it there if your gateway uses another band.
+1. Build and flash the Arduino firmware from [`devices/arduino_rak4631/`](devices/arduino_rak4631/) to the RAK4631 over USB (Arduino IDE with the RAK nRF52 board package and the `SX126x-Arduino` and `SparkFun LIS3DH` libraries). Copy `example.secrets.h` to `secrets.h` and fill in the OTAA credentials (`NODE_DEVICE_EUI`, `NODE_APP_EUI`, `NODE_APP_KEY`, with `DO_OTAA` set to `true`). The region is hard-coded to EU868 in `lora_handler.cpp`; change it there if your gateway uses another band.
 2. Register the device (OTAA) in ChirpStack with the bundled [`payload_codec_rak4631.js`](server/chirpstack/codecs/payload_codec_rak4631.js) codec.
 3. Watch the uplinks arrive and the alarms fire — no soldering required to get started.
 

@@ -26,7 +26,7 @@ units don't just "should work" — they are covered by tests on every change.
 | | |
 |---|---|
 | **Type** | DIY alarm node (RAK4631, nRF52840) |
-| **Firmware** | `devices/android_rak4631/` in the repo (Arduino) |
+| **Firmware** | `devices/arduino_rak4631/` in the repo (Arduino) |
 | **Battery** | LiPo cell, ~40 µA sleep current |
 | **Sensors** | LIS3DH accelerometer (motion/tilt), temperature |
 | **Inputs** | Switch/alarm input (GPIO), state reported in every transmission |

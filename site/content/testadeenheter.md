@@ -26,7 +26,7 @@ inte bara "borde fungera" – de övervakas av tester vid varje ändring.
 | | |
 |---|---|
 | **Typ** | DIY-larmnod (RAK4631, nRF52840) |
-| **Firmware** | `devices/android_rak4631/` i repot (Arduino) |
+| **Firmware** | `devices/arduino_rak4631/` i repot (Arduino) |
 | **Batteri** | LiPo-cell, ~40 µA i viloläge |
 | **Sensorer** | LIS3DH-accelerometer (rörelse/läge), temperatur |
 | **Ingångar** | Switch/larminingång (GPIO), lägesrapport i varje sändning |

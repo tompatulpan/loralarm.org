@@ -96,7 +96,7 @@ Subflow selection:
                     existing -- never "Import copy" this file.
 
 Afterwards, import the output file in Node-RED and fill the sensor's
-per-instance values in the subflow env: the RAK4631/Android flow and the
+per-instance values in the subflow env: the RAK4631/Arduino flow and the
 unified flow (flow_sensor_unified.json, RAK4631 + RUI3) read all
 per-sensor settings (devEui, deviceName, dashboardName, ttnDeviceName,
 tilt_sense, Tk, ntfyChannel, pushover; unified also protocol, csApp,
@@ -108,7 +108,7 @@ registry (components/flow_inputs.json).
 Note: the script does NOT update the sensorConfig registry in
 components/flow_inputs.json (RUI flows read from there at flow start).
 However, it CAN populate subflow instance env values via --set and --sensors
-for unified/RAK4631/Android flows that use instance env.
+for unified/RAK4631/Arduino flows that use instance env.
 """
 
 import argparse

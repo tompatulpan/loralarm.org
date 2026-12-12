@@ -11,8 +11,8 @@ Node-RED flow components for the LoRaLarm server.
   Includes pushover (`pushover-keys` node holds no secrets in this file)
   and the self-hosted ntfy node `ntfy local`.
 - **flow_sensor_arduino_rak4631.json** — dashboard + alarm flow template
-  for an Android sensor on RAK4631 hardware
-  (`devices/android_rak4631`). Also normalized to **sensor 1**; the
+  for an Arduino sensor on RAK4631 hardware
+  (`devices/arduino_rak4631`). Also normalized to **sensor 1**; the
   per-sensor values live in the `Sensor (RAK4631)` subflow env
   (`deviceName`, `devEui`, `dashboardName`, `ntfyChannel`, ...).
 - **flow_sensor_unified.json** — one flow for both sensor types: the
@@ -63,7 +63,7 @@ directory must exist and be writable by the Node-RED user.
 directory at startup*); when Node-RED runs as an unprivileged system
 user without write access to `/var/log`, create it once manually:
 `sudo mkdir -p /var/log/loralarm && sudo chown node-red:node-red /var/log/loralarm`.
-The Android flow's per-sensor ntfy URL stays in its
+The Arduino flow's per-sensor ntfy URL stays in its
 `ntfyChannel` subflow env. The ChirpStack join listener in
 `flow_inputs.json` subscribes to all applications and only acts on the
 one in the `application.sublarm` registry entry.
@@ -165,13 +165,13 @@ contextStorage: {
   another sensor number.
 - ntfy topic is `sensorN` on the self-hosted instance
   (`127.0.0.1:8075`).
-- Hardware naming follows `devices/`: RAK4631 for the Android sensor.
+- Hardware naming follows `devices/`: RAK4631 for the Arduino sensor.
 
 ## Secrets / threat model
 
 - No credentials are stored in these files: pushover token/user, MQTT
   passwords and per-sensor `devEui` / `ttnDeviceName` are empty and live
-  in Node-RED's credential store or are set on import. (The Android
+  in Node-RED's credential store or are set on import. (The Arduino
   template originally exported with a live pushover token in the
   subflow instance env — removed; rotate the token if it was ever
   shared elsewhere.)

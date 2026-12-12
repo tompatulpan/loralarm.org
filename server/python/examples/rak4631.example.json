@@ -1,9 +1,9 @@
 {
   "_readme": [
-    "EXAMPLE: RAK4631 (Android, LiPo) sensor. Not read by the service; copy from here.",
+    "EXAMPLE: RAK4631 (Arduino, LiPo) sensor. Not read by the service; copy from here.",
     "1. Copy the block under \"devices\" into the \"devices\" object of server/python/devices.json.",
     "2. Replace the devEUI key (lowercase, 16 hex chars) with your sensor's, and change name and ntfy_topic.",
-    "3. \"family\" must be the ChirpStack device-profile name: RAK4631 (aliases android, custom also work).",
+    "3. \"family\" must be the ChirpStack device-profile name: RAK4631 (aliases arduino, custom also work).",
     "4. application_id is the ChirpStack application UUID, needed only for downlinks; the service also",
     "   learns it from the first uplink. Secrets stay as ${ENV_VAR} placeholders.",
     "5. Save devices.json: it is hot-reloaded, no restart. The settings below are pushed on the next uplink.",

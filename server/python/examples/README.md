@@ -6,7 +6,7 @@ these files**; your real config is `server/python/devices.json`.
 | File | Device type |
 |---|---|
 | `rak3172.example.json` | RAK3172 (RUI3 / Cayenne) |
-| `rak4631.example.json` | RAK4631 (Android, LiPo) |
+| `rak4631.example.json` | RAK4631 (Arduino, LiPo) |
 | `dragino_lds02.example.json` | Dragino LDS02 door switch |
 | `milesight_ws101.example.json` | Milesight WS101 smart button (short press = ON, long press = OFF) |
 

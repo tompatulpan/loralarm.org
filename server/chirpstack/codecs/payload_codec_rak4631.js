@@ -1,6 +1,6 @@
 /**
  * ChirpStack device-profile payload codec (Custom JavaScript codec)
- * for the RAK4631 (Arduino/Android) sensors -- custom 14-byte binary
+ * for the RAK4631 (Arduino/Arduino) sensors -- custom 14-byte binary
  * frame, uplink port 1. Cayenne is NOT handled here: the RUI3 sensors
  * use payload_codec_rui3.js.
  *
