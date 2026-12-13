@@ -84,4 +84,14 @@ uint16_t read_batt_raw(void);
 uint16_t batt_raw_to_mv(uint16_t raw);
 void read_batt(void);
 
+// Supervision (supervision.cpp)
+#define SLEEP_BACKSTOP_S 60              // RTC2 wakes the CPU this often, bounding a missed tickless wake-up
+#define WATCHDOG_TIMEOUT_S 900           // Hardware watchdog: reset after this long without a feed (3 heartbeats)
+#define LOOP_IDLE_WAKE_MS 300000         // Loop wakes at least this often, to feed the watchdog before join
+
+extern bool lora_ready;
+void startSleepBackstop(void);
+void startWatchdog(void);
+void feedWatchdog(void);
+
 #endif // MAIN_H

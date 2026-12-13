@@ -23,6 +23,8 @@ Using the accelerometer LIS3DH mounted on Slot C RAK19007 i.e interupt pin WB_IO
  ver31 - LoRa join retry: 3x every 2 min, then every 30 min until joined
  ver32 - Battery supervision: median ADC, 2.8 V recoverable latch (no System OFF), checked on every wake,
          latch reported in status byte bit3 (0x08), boot guard waits instead of shutting down
+ ver33 - Supervision: RTC2 wake-up every 60 s bounds a missed tickless wake-up (heartbeat freeze),
+         hardware watchdog (15 min) resets a hung device
  
  */
 #include "main.h"
@@ -33,8 +35,9 @@ int16_t acc_z = 0; // accelerometer Z value
 float temperature = 0;
 uint16_t raw_adc = 0;
 uint8_t status_byte = 0x00; // status byte
-uint8_t version_byte = 32; // version byte
+uint8_t version_byte = 33; // version byte
 
+bool lora_ready = false;           // LoRa init succeeded; the watchdog is only fed while this is true
 bool battery_latched = false;      // Low-battery latch; clears when the supply recovers (see read_batt)
 uint8_t latched_tick_count = 0;    // Periodic ticks seen while latched (heartbeat thinning)
 
@@ -125,6 +128,10 @@ void setGpioInterruptEnabled(bool enabled) {
  */
 void setup(void)
 {
+	// Start supervision first, so every wait below is covered
+	startWatchdog();
+	startSleepBackstop();
+
 	// Create the LoRaWan event semaphore
 	taskEvent = xSemaphoreCreateBinary();
 	// Initialize semaphore
@@ -152,6 +159,7 @@ void setup(void)
     uint16_t mv = batt_raw_to_mv(read_batt_raw());
     if (mv > BATT_NO_BATTERY_MV && mv <= BATT_CRITICAL_MV) {
       while (true) {
+        feedWatchdog(); // this wait is intentional and has no time limit
         delay(BATT_BOOT_RECHECK_MS);
         mv = batt_raw_to_mv(read_batt_raw());
         if (mv <= BATT_NO_BATTERY_MV || mv > resume_mv) {
@@ -196,6 +204,8 @@ void setup(void)
 
 	// Initialize LoRaWan and start join request
 	int8_t loraInitResult = initLoRaWan();
+	// If the init failed the watchdog is never fed again, so its reset retries the init
+	lora_ready = (loraInitResult == 0);
 
 #ifndef MAX_SAVE
 	if (loraInitResult != 0)
@@ -219,7 +229,7 @@ void setup(void)
 			break;
 		}
 
-		// Without working LoRa we just stop here
+		// Without working LoRa we just stop here, until the watchdog resets the device
 		while (1)
 		{
 			Serial.println("Nothing we can do, STOPPED !!");
@@ -252,9 +262,16 @@ void loop(void)
   Serial.println("Going to sleep.......");
 #endif
 
-	// Sleep until we are woken up by an event
-	if (xSemaphoreTake(taskEvent, portMAX_DELAY) == pdTRUE)
+	// Sleep until we are woken up by an event. The wait is bounded so the loop can feed the
+	// watchdog before join, when there is no periodic tick.
+	if (xSemaphoreTake(taskEvent, pdMS_TO_TICKS(LOOP_IDLE_WAKE_MS)) == pdTRUE)
 	{
+		// A handled event shows the loop task is alive
+		if (lora_ready)
+		{
+			feedWatchdog();
+		}
+
 		// Switch on green LED to show we are awake
 		#ifndef MAX_SAVE
 		digitalWrite(LED_BUILTIN, HIGH);
@@ -363,6 +380,12 @@ void loop(void)
 		}
 		// Go back to sleep
 		xSemaphoreTake(taskEvent, 10);
+	}
+	else if (lora_ready && lmh_join_status_get() != LMH_SET)
+	{
+		// Idle wake-up while still joining. Once joined only events feed the watchdog, so a
+		// heartbeat timer that stops firing ends in a reset.
+		feedWatchdog();
 	}
 }
 
