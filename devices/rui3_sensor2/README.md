@@ -9,10 +9,88 @@ reference until this one has run in the field.
 What changed is the structure: the 1,100-line `.ino` is split into modules with one job each, the
 decision logic is pure and unit-tested on the host, and adding a sensor is one table row.
 
-For the payload channel table, hardware list, battery-sensing modes, power notes and AT commands see
-the [`rui3_sensor` README](../rui3_sensor/README.md); everything there still applies.
+For the payload channel table, hardware list, battery-sensing modes and power notes see the
+[`rui3_sensor` README](../rui3_sensor/README.md); everything there still applies. What you have to
+provision on a new node is listed under [Provisioning with AT commands](#provisioning-with-at-commands).
 
-ToFo: A list with needed AT-commnds, such as ATC+SENDINT=300, devEUI, joinEUI, appKey, etc.
+## Getting started
+
+1. **Pick the hardware.** A RAK3172 (STM32WLE5) or RAK4631-R (nRF52840) core module and the WisBlock sensors
+   you want to report (RAK1901, RAK1902, RAK1903, RAK1904, RAK1906), on a RAK19003 or RAK19007 base board with
+   an optional switch on `WB_IO1`. The RAK1904 belongs in **Slot D**, and `ACC_INT_PIN` in `config.h` must
+   match the slot you actually use.
+2. **Build and flash** — the FQBNs, region flags and libraries are in [Build](#build). Open
+   `devices/rui3_sensor2` itself as the workspace folder, otherwise the board options are not picked up.
+3. **Provision the node** — six AT commands over USB serial or WisToolBox, listed under
+   [Provisioning with AT commands](#provisioning-with-at-commands). Nothing works before them: an all-zero
+   AppEUI or AppKey skips the join, and `ATC+SENDINT=0` (the default) means the node never transmits at all.
+4. **Watch the first boot.** The log must reach `OTAA credentials verified`, `Join started — retry every
+   255 s`, `joined!`, `Link policy: ADR=on, TXP=0 (~16 dBm EIRP)` and a first heartbeat ending in
+   `Transmission successful - ready for sleep`. Every other path — no gateway, no coverage, a stale session —
+   is in the table under [Connection supervision](#connection-supervision).
+5. **Confirm on the server.** Frames arrive every `SENDINT` seconds, the version byte on ch 7 reads `102`
+   (this firmware line), and the battery voltage on ch 1 matches a multimeter. If ch 1 is off, the divider
+   calibration is described in [Build](#build).
+
+## Provisioning with AT commands
+
+Join mode (OTAA), region (EU868), Class A and the link policy (ADR on, TXP 0) are written by the
+firmware on every boot, and `lorawan_enforce_link_policy()` restores them before each uplink if
+anything changed them, so none of that is worth provisioning. What you do have to set, once per node,
+over USB serial or with WisToolBox over BLE:
+
+```
+AT+NWM=1                        # network mode: 1 = LoRaWAN (the module default)
+AT+DEVEUI=AC1F09FFFE0A1B2C      # must match the device entry in the network server
+AT+APPEUI=70B3D57ED0000000      # AppEUI / JoinEUI
+AT+APPKEY=2B7E151628AED2A6ABF7158809CF4F3C
+ATC+SENDINT=300                 # heartbeat interval in seconds, 0 = no uplinks at all
+ATZ                             # reboot so the join runs with the new keys
+```
+
+| Command | Why it is needed |
+|---|---|
+| `AT+NWM=1` | `lorawan_setup()` takes the join path only when the network mode is 1; in P2P it registers the P2P callbacks and the node sends P2P frames instead. The firmware never sets it, so a module that was switched to P2P stays there |
+| `AT+DEVEUI` | RUI3 derives a default from the MCU's unique ID; set it explicitly so the node matches its server entry |
+| `AT+APPEUI`, `AT+APPKEY` | `otaa_credentials_ok()` skips the join while either is all-zero (`ERROR: AppEUI is all-zeros — not provisioned!`) |
+| `ATC+SENDINT` | Default `0` disables telemetry: `heartbeat_run()` returns before the sensors are woken, so a frame is never built. The 60 s battery supervision keeps running |
+
+**The prefix matters.** `AT+...` are the native RUI3 commands. The application's own commands
+(`SENDINT`, `MININT`, `BATCRIT`, `BATMODE`, `STATUS`) go through `api.system.atMode.add()` and exist
+only with the `ATC+` prefix — `AT+SENDINT=300` fails. They are registered after the boot guard and the
+5 s window in `setup()`, so type them a few seconds after boot.
+
+**Reboot with `ATZ`, not `AT+BOOT`.** The `setup()` comment ("5-second window to send AT+BOOT") is
+inherited from RAK's template and is misleading: `AT+BOOT` puts the module into DFU boot mode and it
+stays silent until power-cycled.
+
+Verify after the reboot:
+
+```
+AT+VER            # rui3_sensor2-v102
+ATC+STATUS?       # network mode, join state, region, DevEUI, AppEUI, send time, battery threshold and mode
+ATC+SENDINT?
+ATC+BATCRIT?
+```
+
+A cold boot logs `OTAA credentials verified`, then the join (`Join started — retry every 255 s, up to
+255 attempts`), and after the join `Link policy: ADR=on, TXP=0 (~16 dBm EIRP)` plus
+`Send interval found 300000`. `OTAA credentials missing` means an all-zero AppEUI or AppKey and no join
+will happen; a restored session logs `Already joined (cached session) — skipping join setup`.
+
+Not needed, or already correct by default:
+
+- `ATC+BATCRIT` — the platform defaults are the recommended values (2800 mV on RAK4631-R, true VBAT via
+  `WB_A0`; 2500 mV on RAK3172). See the battery notes under Build.
+- `ATC+BATMODE` — RAK3172 LDO boards only; ignored on RAK4631-R, which always reads its fixed divider.
+- `ATC+MININT` — accepted and stored, but no code path reads it (kept for v33 compatibility).
+- `AT+CFM` / `AT+RETY` — unconfirmed uplinks are what the firmware expects; the daily link check sends
+  its own confirmed frame (`LINK_CHECK_RETRIES`).
+- `AT+NJM`, `AT+BAND`, `AT+CLASS` — overwritten on every boot. `AT+ADR`, `AT+TXP`, `AT+DR` — reverted
+  before the next uplink.
+
+The keys live in the module's own flash; erasing it (BSP switch, full-chip flash, the RAK4631 → RAK4631-R
+conversion) takes all four settings with it, so re-enter them afterwards.
 
 ## Module map
 
@@ -42,7 +120,7 @@ No change is needed in `sensor_handler`, `setup()` or the alert path.
 
 ## Behaviour notes (differences from v33)
 
-- **Version byte is 100** (`FW_VERSION_BYTE`), so a node on this line is distinguishable on ch 7.
+- **Version byte is 102** (`FW_VERSION_BYTE`), so a node on this line is distinguishable on ch 7.
 - **Downlink range check fixed.** v33 computed the 3-digit value in a `uint8_t`, so `300` wrapped to
   `44` and was accepted on port 5. It is now validated as a real number and rejected.
 - Motion alerts carry live X/Y/Z and temp/humidity: from the RAK1901 if present, otherwise from the

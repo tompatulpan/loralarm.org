@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-### Frames obey the DR-dependent LoRaWAN payload budget (EU868)
+Nothing yet.
+
+## [v102] — Frames obey the DR-dependent payload budget
 
 The payload code only guarded the 255-byte Cayenne buffer; whether a frame fit the radio was
 left to the fixed-DR3 link policy. A fully populated board (RAK1906 + RAK1903 + RAK1904 +
@@ -27,8 +29,9 @@ instead of by luck.
   a few hundred bytes of flash headroom, and the stack already rejects an oversized frame.
 - Wire format unchanged at DR3 — the shipped link policy (ADR off, fixed DR3) is untouched,
   and the server, codecs and codecs' fixtures need no change; only the channel *order* in
-  the heartbeat differs, which the channel-keyed codecs ignore. No version-byte bump
-  needed; bump `FW_VERSION_BYTE` on the next release that carries changes anyway.
+  the heartbeat differs, which the channel-keyed codecs ignore.
+- Version byte 102 (`FW_VERSION_BYTE` / `FW_VERSION_STR`), bumped with this release so the
+  section heading and the value a node reports on ch 7 and over `AT+VER` agree.
 
 ## [v101] — RAK3172 battery sensing mode (ATC+BATMODE)
 

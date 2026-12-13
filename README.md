@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/site-loralarm.org-orange)](https://loralarm.org)
-[![LoRaWAN](https://img.shields.io/badge/radio-868%20MHz%20LoRaWAN-green)](devices/rui3_sensor/README.md)
+[![LoRaWAN](https://img.shields.io/badge/radio-868%20MHz%20LoRaWAN-green)](devices/rui3_sensor2/)
 
 ## What is LoRaLarm?
 
@@ -69,7 +69,7 @@ Values layer **defaults < family < device**, the most specific one wins — Door
 | Directory | Contents |
 |---|---|
 | [`site/`](site/) | Source for the [loralarm.org](https://loralarm.org) website — Hugo, auto-published on Cloudflare Pages (see [`site/README.md`](site/README.md)) |
-| [`devices/`](devices/) | LoRa client firmware: [`rui3_sensor/`](devices/rui3_sensor/) (RAK3172/RAK4631 sensor firmware, Cayenne LPP) and [`arduino_rak4631/`](devices/arduino_rak4631/) (Arduino-based alarm node) |
+| [`devices/`](devices/) | LoRa client firmware: [`rui3_sensor2/`](devices/rui3_sensor2/) (current RUI3 firmware for RAK3172 and RAK4631-R, Cayenne LPP), [`rui3_sensor/`](devices/rui3_sensor/) (v33, **legacy** — superseded by `rui3_sensor2`) and [`arduino_rak4631/`](devices/arduino_rak4631/) (Arduino-based alarm node) |
 | [`server/`](server/) | Server side: [`chirpstack/`](server/chirpstack/) (payload codecs, fixtures, migration spec), [`node-red/`](server/node-red/) (the original flow-based glue), [`python/`](server/python/) (the current `loralarm` service — ingest, alarm engine, notifications, downlinks) |
 | [`PWA/`](PWA/) | Design brief and mockups for the planned installable notification + fleet-status web app |
 | [`docs/`](docs/) | Project-wide diagrams and documentation |
@@ -97,7 +97,7 @@ See [`server/python/ARCHITECTURE.md`](server/python/ARCHITECTURE.md) for the des
 
 ## Getting started
 
-- **Build device firmware:** see [`devices/rui3_sensor/README.md`](devices/rui3_sensor/README.md) for supported hardware, wiring notes and AT commands.
+- **Build device firmware:** see [`devices/rui3_sensor2/`](devices/rui3_sensor2/) — the current RUI3 firmware for RAK3172 and RAK4631-R, with hardware notes, build flags, AT-command provisioning and host tests. The older [`devices/rui3_sensor/`](devices/rui3_sensor/) (v33) is **legacy**: it is no longer developed, and remains only as the reference for the hardware, wiring and payload channel map that `rui3_sensor2` reuses.
 - **Run the service:** see [`server/python/README.md`](server/python/README.md) — `python3 -m loralarm` subscribes to the ChirpStack MQTT feed; tests run with `python3 -m unittest discover -s tests -t .` (stdlib only).
 - **Edit the website:** run `hugo server` in `site/` — see [`site/README.md`](site/README.md) for the workflow and Cloudflare Pages build settings. Every `git push` publishes automatically.
 

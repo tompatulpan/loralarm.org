@@ -3,6 +3,12 @@
 Welcome to the **loralarm.org** project!  
 Firmware for LoRaWAN sensor/alarm nodes based on the RAKWireless RAK3172 (STM32WLE5) module and WisBlock ecosystem.
 
+> **Legacy — superseded.** This is the v33 firmware. The current one is
+> [`../rui3_sensor2/`](../rui3_sensor2/): a modular rewrite with the same LoRaWAN behaviour, the same Cayenne
+> LPP channel map, the same AT commands and the same downlinks, so nothing on the server side changes.
+> v33 is no longer developed and is kept only as the reference for the hardware, wiring, payload channels
+> and battery sensing documented below. Use `rui3_sensor2` for new nodes.
+
 ---
 
 ## Hardware
@@ -251,9 +257,61 @@ Every `send_interval` seconds:
    - **RAK4631-R:** `rak_rui:nrf52:WisBlockRAK4631`
 4. Verify `ACC_INT_PIN` in `app.h` matches the physical slot your RAK1904 is in (default: `WB_IO5` = Slot D on RAK19003 and RAK19007)
 5. Set the battery sensing mode in `app.h` (`BATT_SENSE_MODE_A` or `BATT_SENSE_MODE_B` — see Battery Sensing Configuration below)
-6. Configure OTAA keys with WisToolBox or AT commands (`AT+DEVEUI`, `AT+APPEUI`, `AT+APPKEY`)
-7. Set send interval: `ATC+SENDINT=300` (5 minutes)
-8. Build and upload `loralarm_RUI3_RAK3172_sensor.ino`
+6. Provision the LoRaWAN keys and the send interval — see [Provisioning with AT commands](#provisioning-with-at-commands) below
+7. Build and upload `loralarm_RUI3_RAK3172_sensor.ino`
+
+### Provisioning with AT commands
+
+Join mode (OTAA), region (EU868), Class A and the join profile (ADR off, max TXP, DR3) are written by
+the firmware on every boot and overwrite anything set by AT commands, so they need no provisioning.
+What you do have to set, once per node, over USB serial or with WisToolBox over BLE:
+
+```
+AT+NWM=1                        # network mode: 1 = LoRaWAN (the module default)
+AT+DEVEUI=AC1F09FFFE0A1B2C      # must match the device entry in your network server
+AT+APPEUI=70B3D57ED0000000      # AppEUI / JoinEUI
+AT+APPKEY=2B7E151628AED2A6ABF7158809CF4F3C
+ATC+SENDINT=300                 # heartbeat interval in seconds, 0 = no uplinks at all
+ATZ                             # reboot so the join runs with the new keys
+```
+
+| Command | Why it is needed |
+|---|---|
+| `AT+NWM=1` | The firmware reads the network mode, it never sets it: with the module in P2P (`NWM=0`) no LoRaWAN join is attempted and the node sends P2P frames instead. Only matters after the module has been used for P2P |
+| `AT+DEVEUI` | RUI3 derives a default from the MCU's unique ID; set it explicitly so the node matches its server entry |
+| `AT+APPEUI`, `AT+APPKEY` | The join is skipped while either is all-zero (`ERROR: AppEUI is all-zeros — not provisioned!`) |
+| `ATC+SENDINT` | Default `0` disables telemetry: the firmware returns before reading sensors, so the node never transmits |
+
+**The prefix matters.** `AT+...` are the native RUI3 commands. The application's own commands
+(`SENDINT`, `MININT`, `BATCRIT`, `BATMODE`, `STATUS`) are registered with `api.system.atMode.add()` and
+only exist with the `ATC+` prefix — `AT+SENDINT=300` fails. They also only exist after the 5 s window in
+`setup()`, so type them a few seconds after boot.
+
+**Reboot with `ATZ`, not `AT+BOOT`.** `AT+BOOT` drops the module into DFU boot mode and it stays silent
+until power-cycled, including inside the 5 s window `setup()` leaves open.
+
+Verify after the reboot:
+
+```
+AT+VER            # firmware version string set by the sketch
+ATC+STATUS?       # network mode, region, join state, DevEUI, AppEUI, send interval, battery threshold
+ATC+SENDINT?
+```
+
+The boot log must show `OTAA credentials verified` followed by `Join started — retry every 255 s`;
+`OTAA credentials missing` means an all-zero AppEUI or AppKey and no join will happen.
+
+Not needed, or already correct by default:
+
+- `ATC+BATCRIT` — the platform defaults (2500 mV on RAK3172, 2800 mV on RAK4631-R) are the recommended
+  values; change it only deliberately, see [Battery Sensing](#battery-sensing).
+- `ATC+BATMODE` — RAK3172 only; ignored on RAK4631-R, which always reads the `WB_A0` divider.
+- `ATC+MININT` — accepted and stored, but nothing reads it (kept for compatibility).
+- `AT+CFM` / `AT+RETY` — uplinks are unconfirmed by default, which is what the firmware expects.
+- `AT+NJM`, `AT+BAND`, `AT+CLASS`, `AT+ADR`, `AT+TXP`, `AT+DR` — overwritten on every boot.
+
+The keys live in the module's own flash; if you erase it (BSP switch, full-chip flash, conversion to
+RAK4631-R), all four settings above are gone and must be entered again.
 
 ### Dependencies (Arduino libraries)
 - CayenneLPP
