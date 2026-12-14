@@ -28,7 +28,7 @@ provision on a new node is listed under [Provisioning with AT commands](#provisi
    255 s`, `joined!`, `Link policy: ADR=on, TXP=0 (~16 dBm EIRP)` and a first heartbeat ending in
    `Transmission successful - ready for sleep`. Every other path — no gateway, no coverage, a stale session —
    is in the table under [Connection supervision](#connection-supervision).
-5. **Confirm on the server.** Frames arrive every `SENDINT` seconds, the version byte on ch 7 reads `102`
+5. **Confirm on the server.** Frames arrive every `SENDINT` seconds, the version byte on ch 7 reads `103`
    (this firmware line), and the battery voltage on ch 1 matches a multimeter. If ch 1 is off, the divider
    calibration is described in [Build](#build).
 
@@ -67,7 +67,7 @@ stays silent until power-cycled.
 Verify after the reboot:
 
 ```
-AT+VER            # rui3_sensor2-v102
+AT+VER            # rui3_sensor2-v103
 ATC+STATUS?       # network mode, join state, region, DevEUI, AppEUI, send time, battery threshold and mode
 ATC+SENDINT?
 ATC+BATCRIT?
@@ -120,7 +120,7 @@ No change is needed in `sensor_handler`, `setup()` or the alert path.
 
 ## Behaviour notes (differences from v33)
 
-- **Version byte is 102** (`FW_VERSION_BYTE`), so a node on this line is distinguishable on ch 7.
+- **Version byte is 103** (`FW_VERSION_BYTE`), so a node on this line is distinguishable on ch 7.
 - **Downlink range check fixed.** v33 computed the 3-digit value in a `uint8_t`, so `300` wrapped to
   `44` and was accepted on port 5. It is now validated as a real number and rejected.
 - Motion alerts carry live X/Y/Z and temp/humidity: from the RAK1901 if present, otherwise from the

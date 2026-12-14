@@ -4,6 +4,32 @@
 
 Nothing yet.
 
+## [v103] — Heartbeats follow `ATC+SENDINT` on RAK4631-R
+
+A RAK4631-R provisioned with `ATC+SENDINT=300` sent a heartbeat every 60 s instead of every 300 s.
+`ATC+SENDINT?` answered `300` and the boot log printed `Send timer started: 300000 ms`, so the
+stored setting looked right; only the cadence was wrong — 1440 uplinks a day instead of 288.
+
+The cause is in the RUI3 nRF52840 timer layer, not in provisioning. `app_timer_start()` returns
+`NRF_SUCCESS` without touching the period while the timer is active, and a periodic timer stays
+active between expiries, so `api.system.timer.start()` on a running periodic timer is a silent
+no-op that still reports success. `uplink_timer_setup()` always arms `RAK_TIMER_0` with
+`BATTERY_CHECK_INTERVAL_MS` (60 s), because the OTAA join started in `lorawan_setup()` has not
+completed yet, and `uplink_start_after_join()` then asked for the configured interval without
+stopping the timer first.
+
+- `uplink_start_after_join()` stops `RAK_TIMER_0` before starting it with
+  `custom_parameters.send_interval`. Both join paths (live join, restored session at boot) run
+  through it, and `rejoin_tick` never touches `RAK_TIMER_0`, so the interval is also correct after
+  a reboot and after a rejoin.
+- RAK3172 was never affected: the STM32 timer layer's `UTIL_TIMER_SetPeriod()` stops and restarts
+  the timer, so the new period applied there. `ATC+SENDINT` itself already did stop + start
+  (`custom_at.cpp`), which is why re-issuing it on a running node fixed the cadence until the next
+  boot.
+- No frame-format change, no change to `ATC+SENDINT` semantics, and the 60 s protection cadence
+  while unjoined or with `SENDINT=0` is untouched.
+- Version byte 102 → 103 (`FW_VERSION_BYTE` / `FW_VERSION_STR`).
+
 ## [v102] — Frames obey the DR-dependent payload budget
 
 The payload code only guarded the 255-byte Cayenne buffer; whether a frame fit the radio was

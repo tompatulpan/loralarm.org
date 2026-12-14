@@ -251,6 +251,12 @@ void uplink_start_after_join(void)
 {
 	if (custom_parameters.send_interval != 0)
 	{
+		// Stop first: on nRF52840 (RAK4631-R) timer.start() on an already running
+		// periodic timer returns true but changes nothing (app_timer_start() returns
+		// NRF_SUCCESS while the timer is active). Without this, the 60 s
+		// BATTERY_CHECK_INTERVAL_MS timer armed in uplink_timer_setup() keeps running
+		// and heartbeats go out every 60 s regardless of ATC+SENDINT.
+		api.system.timer.stop(RAK_TIMER_0);
 		api.system.timer.start(RAK_TIMER_0, custom_parameters.send_interval, NULL);
 		MYLOG("UPLINK", "Send timer started: %lu ms", custom_parameters.send_interval);
 	}
