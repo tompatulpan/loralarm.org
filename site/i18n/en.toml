@@ -29,7 +29,7 @@ other = "MIT licensed"
 other = "Runs on your hardware"
 
 [metaNoCloud]
-other = "No cloud required"
+other = "Self-hosted core"
 
 # --- Status panel ---
 [statusPanelTitle]
@@ -67,7 +67,7 @@ other = "alert"
 other = "Alert on your terms"
 
 [cardAlertText]
-other = "Push, email, or MQTT into your existing home automation. Alerts are rules you own, <strong>not a subscription.</strong>"
+other = "Push via ntfy, Pushover or Web Push. Alerts are rules you own, <strong>not a subscription.</strong>"
 
 [cardControlTag]
 other = "control"
@@ -176,6 +176,9 @@ other = "Notifications via Pushover"
 
 [docsRowTested]
 other = "Tested hardware – devices proven to work in the field"
+
+[docsRowAbout]
+other = "About the project – background, facts and LoRaWAN explained"
 
 # --- Open source ---
 [osKicker]

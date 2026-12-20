@@ -1,10 +1,10 @@
 ---
 title: "About LoRaLarm"
-date: 2026-10-30
+date: 2026-12-20
 ---
 
 
-*(Last updated 2026-10-30)*
+*(Last updated 2026-12-20)*
 
 LoRaLarm is an open and free alarm system – an IoT solution built on LoRaWAN. It is developed by people in their spare time, with open and free software (and hardware) and without a profit motive: anyone can set up the system, review the code and help with improvements. The advantages are low cost, design flexibility, transparency and collaboration.
 
@@ -39,7 +39,7 @@ LoRaWAN is a long-range, low-power communication network used for the Internet o
 
 ### Sensors
 
-LoRaWAN sensors, also called nodes or end devices, collect data from their surroundings. They can measure anything from temperature and humidity to motion and water levels. The cost of a LoRa device starts at about 300 SEK.
+LoRaWAN sensors, also called nodes or end devices, collect data from their surroundings. They can measure anything from temperature and humidity to motion and water levels. A complete home-built RAK3172 sensor costs about €36 today.
 
 **The LoRa device (the sensor) can consist of the following:**
 
@@ -51,7 +51,7 @@ LoRaWAN sensors, also called nodes or end devices, collect data from their surro
 
 ### Base unit (gateway)
 
-The base unit acts as a bridge between the sensors and the network server. It receives radio signals from the sensors and forwards them to the server via the internet (Ethernet, WiFi or mobile network). A single base unit can handle thousands of sensors and cover large areas, up to about 15 km depending on the environment. The cost of a unit starts at about 1,500 SEK.
+The base unit acts as a bridge between the sensors and the network server. It receives radio signals from the sensors and forwards them to the server via the internet (Ethernet, WiFi or mobile network). A single base unit can handle thousands of sensors and cover large areas, up to about 15 km depending on the environment. A gateway costs about €90 today.
 
 ### Server
 
@@ -65,7 +65,7 @@ End users get access to the processed data via the application server. This can 
 
 ### Step 1: Activate and install
 
-Start by registering the LoRa device with the base unit. This is the starting point for your smart monitoring system. Then place the LoRa device strategically for optimal coverage.
+Start by registering the LoRa device in the network server (ChirpStack). This is the starting point for your smart monitoring system. Then place the LoRa device strategically for optimal coverage.
 
 ### Step 2: Real-time monitoring
 

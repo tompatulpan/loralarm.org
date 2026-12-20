@@ -1,10 +1,10 @@
 ---
 title: "Om LoRaLarm"
-date: 2026-10-30
+date: 2026-12-20
 ---
 
 
-*(Senaste uppdatering 2026-10-30)*
+*(Senaste uppdatering 2026-12-20)*
 
 LoRaLarm är ett öppet och fritt larmsystem – en IoT-lösning byggd på LoRaWAN. Det utvecklas av människor på fritiden, med öppen och fri mjukvara (och hårdvara) och utan vinstsyfte: vem som helst kan sätta upp systemet, granska koden och hjälpa till med förbättringar. Fördelarna är låg kostnad, designflexibilitet, transparens och samarbete.
 
@@ -39,7 +39,7 @@ LoRaWAN är ett långdistans, lågenergi kommunikationsnätverk som används fö
 
 ### Sensorer
 
-LoRaWAN-sensorer, även kallade noder eller slutenheter, samlar in data från omgivningen. Dessa kan mäta allt från temperatur och luftfuktighet till rörelse och vattennivåer. Kostnaden för en LoRa-enhet är från ca 300 kr.
+LoRaWAN-sensorer, även kallade noder eller slutenheter, samlar in data från omgivningen. Dessa kan mäta allt från temperatur och luftfuktighet till rörelse och vattennivåer. En komplett hemmabyggd RAK3172-sensor kostar idag ca 400 kr.
 
 **LoRa-enheten (sensorn) kan bestå av följande:**
 
@@ -51,7 +51,7 @@ LoRaWAN-sensorer, även kallade noder eller slutenheter, samlar in data från om
 
 ### Basenhet (Gateway)
 
-Basenheten fungerar som en brygga mellan sensorerna och nätverksservern. Den tar emot radiosignaler från sensorerna och vidarebefordrar dem till servern via internet (Ethernet, WiFi eller mobilnät). En enda basenhet kan hantera tusentals sensorer och täcka stora områden, upp till ca 15 km beroende på miljön. Kostnaden för en enhet är från ca 1500 kr.
+Basenheten fungerar som en brygga mellan sensorerna och nätverksservern. Den tar emot radiosignaler från sensorerna och vidarebefordrar dem till servern via internet (Ethernet, WiFi eller mobilnät). En enda basenhet kan hantera tusentals sensorer och täcka stora områden, upp till ca 15 km beroende på miljön. En gateway kostar idag ca 1000 kr.
 
 ### Server
 
@@ -65,7 +65,7 @@ Slutanvändarna får tillgång till den bearbetade datan via applikationsservern
 
 ### Steg 1: Aktivera och installera
 
-Börja med att registrera LoRa-enheten hos basenheten. Detta är startpunkten för ditt smarta övervakningssystem. Montera sedan LoRa-enheten strategiskt för optimal täckning.
+Börja med att registrera LoRa-enheten i nätverksservern (ChirpStack). Detta är startpunkten för ditt smarta övervakningssystem. Montera sedan LoRa-enheten strategiskt för optimal täckning.
 
 ### Steg 2: Realtidsövervakning
 

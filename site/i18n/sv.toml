@@ -29,7 +29,7 @@ other = "MIT-licens"
 other = "Kör på din egen hårdvara"
 
 [metaNoCloud]
-other = "Inget moln krävs"
+other = "Egenhostad kärna"
 
 # --- Statuspanel ---
 [statusPanelTitle]
@@ -67,7 +67,7 @@ other = "varna"
 other = "Varning på dina villkor"
 
 [cardAlertText]
-other = "Push, e-post eller MQTT in i din befintliga hemautomation. Larmen är regler du äger <strong>– ingen prenumeration.</strong>"
+other = "Push via ntfy, Pushover eller Web Push. Larmen är regler du äger <strong>– ingen prenumeration.</strong>"
 
 [cardControlTag]
 other = "styr"
@@ -176,6 +176,9 @@ other = "Notiser via Pushover"
 
 [docsRowTested]
 other = "Testad hårdvara – enheter som fungerar i verkligheten"
+
+[docsRowAbout]
+other = "Om projektet – bakgrund, fakta och LoRaWAN förklarat"
 
 # --- Öppen källkod ---
 [osKicker]
