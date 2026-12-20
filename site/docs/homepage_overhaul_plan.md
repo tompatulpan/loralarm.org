@@ -78,7 +78,7 @@ sections; `_index*.md` supplies only front matter. Sections:
    paired with the **live status panel**.
 3. **What it does** — monitor / alert / control cards with inline SVGs.
 4. **Architecture** — sensor → gateway → server flow. Mirror the *real* stack
-   (our story: sensor → RAK gateway → ChirpStack + Mosquitto → alarm service),
+   (our story: sensor → gateway → ChirpStack + Mosquitto → alarm service),
    not the mockup's generic labels.
 5. **Design language legend** — OK/WARNING/ALERT/OFFLINE. Matches how the actual
    status panel and PWA color states, so keep the wording consistent with the

@@ -59,7 +59,7 @@ module, a new output one channel module — never an edit in core.
 
 ```mermaid
 flowchart TD
-  S["Sensor"] -->|"LoRaWAN"| GW["RAK gateway"]
+  S["Sensor"] -->|"LoRaWAN"| GW["LoRaWAN gateway"]
   GW --> CS["ChirpStack (lora box)"]
   CS -->|"codec: Cayenne LPP / custom JS"| INF[("InfluxDB")]
   CS -->|"MQTT publish"| MQ["Mosquitto"]
@@ -73,7 +73,7 @@ flowchart TD
 
 Per uplink:
 
-1. Sensor → RAK gateway → ChirpStack (lora box, Debian, existing).
+1. Sensor → LoRaWAN gateway → ChirpStack (lora box, Debian, existing).
 2. ChirpStack decodes per device-profile codec (Cayenne LPP built-in for RUI3;
    custom JS codec for the RAK4631 Arduino binary frame).
 3. ChirpStack writes decoded fields + metadata to InfluxDB (`device_frmpayload_data_*`,

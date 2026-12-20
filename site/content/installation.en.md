@@ -112,7 +112,7 @@ Two common setups:
 
 Configure the gateway to forward to the server's IP address on port 1700 (Semtech UDP packet forwarder).
 
-**B. The gateway runs the MQTT forwarder itself** (e.g. RAK with ChirpStack Gateway OS): point it at the server's Mosquitto, using the same `eu868/gateway/#` topics.
+**B. The gateway runs the MQTT forwarder itself** (e.g. a gateway running ChirpStack Gateway OS): point it at the server's Mosquitto, using the same `eu868/gateway/#` topics.
 
 Check that frames are arriving:
 

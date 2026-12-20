@@ -112,7 +112,7 @@ Två vanliga uppsättningar:
 
 Ställ in gatewayn på serverns IP-adress och port 1700 (Semtech UDP packet forwarder).
 
-**B. Gatewayn kör MQTT-forwarder själv** (t.ex. RAK med ChirpStack Gateway OS): peka den mot serverns Mosquitto med samma `eu868/gateway/#`-topics.
+**B. Gatewayn kör MQTT-forwarder själv** (t.ex. en gateway med ChirpStack Gateway OS): peka den mot serverns Mosquitto med samma `eu868/gateway/#`-topics.
 
 Kontrollera att det kommer in paket:
 

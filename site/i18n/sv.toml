@@ -101,7 +101,7 @@ other = "DIY-LoRa-noder på batteri"
 other = "gateway"
 
 [nodeGatewaySub]
-other = "RAK eller valfri LoRaWAN-gateway"
+other = "Valfri LoRaWAN-gateway"
 
 [nodeServer]
 other = "server"
