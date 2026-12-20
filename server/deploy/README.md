@@ -5,14 +5,39 @@ file. No Docker inside the container.
 
 For a dedicated host installed by hand (git checkout under /opt/loralarm, manual unit) see loralarm-service-deployment-guide.md in this directory — same service, different layout, including the web/PWA layer, Cloudflare tunnel exposure and the git-based update workflow.
 
+For a **fresh full-stack server** (ChirpStack + Mosquitto + PostgreSQL + ntfy + the loralarm service, git-clone layout under /opt/loralarm/loralarm.org) use `setup.sh` — it automates the website installation guide end to end except the steps that need human input, and prints a checklist of those at the end. Validated on a fresh Debian 13 LXC container (2026-12-20), including idempotent re-runs.
+
 | File | Role |
 |---|---|
 | `loralarm.service` | systemd unit: runs as system user `loralarm`, DB under `/var/lib/loralarm`, web on `0.0.0.0:8080` |
 | `loralarm.env.example` | template for `/etc/loralarm/loralarm.env` (all `${ENV}` placeholders of `devices.json`) |
 | `install.sh` | run once **inside** the LXC as root: packages, venv, user, config placeholders, unit |
+| `setup.sh` | run as **root**: full-stack install on a fresh Ubuntu/Debian host or LXC (git-clone layout): packages, ChirpStack + PostgreSQL + Mosquitto, ntfy, loralarm service, systemd unit — idempotent, generated DB password in `/etc/loralarm/setup-secrets.env` |
 | `deploy.sh` | run on the dev machine for later updates: rsync code + frontend, restart |
 
-Layout on the container:
+## setup.sh: root and the files it creates
+
+`setup.sh` must run as **root** (`sudo bash server/deploy/setup.sh`) — it installs
+apt packages, writes `/etc`, manages systemd units and creates users, and the
+script refuses to run as any other user. Root is only needed for the install: the
+loralarm service itself runs as the unprivileged `loralarm` system user, and the
+generated unit hardens it (`ProtectSystem=strict`, `ReadWritePaths=/var/lib/loralarm`).
+
+Files the script creates under `/etc/loralarm/` (git-clone layout — the "Layout on
+the container" below describes the older `install.sh`/`deploy.sh` layout):
+
+| File | Created from | Perms | Purpose |
+|---|---|---|---|
+| `devices.json` | `server/python/devices.example.json` | 640 `loralarm:loralarm` | device config — replace the example devices with your own |
+| `loralarm.env` | `server/deploy/loralarm.env.example` | 640 `root:loralarm` | tokens and keys — fill in by hand, never commit |
+| `mqtt.pass` | created empty | 600 `loralarm:loralarm` | Mosquitto password (first line, read via `--pass-file`); leave empty while the broker allows anonymous connections, fill in when MQTT auth is enabled |
+| `setup-secrets.env` | generated (`openssl rand -hex 16`) | 600 `root:root` | `CHIRPSTACK_DB_PASSWORD` for the chirpstack DB role — keep and back up; re-runs reuse it, they never regenerate |
+
+Only the first two have example templates in the repo. The other two are secrets
+by nature, so they are generated and documented here rather than templated — an
+example password file would only invite real-looking secrets into git.
+
+Layout on the container (`install.sh` / `deploy.sh` layout):
 
 ```
 /opt/loralarm/python/   loralarm package, families/, examples/ (from the dev PC)

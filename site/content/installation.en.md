@@ -22,6 +22,20 @@ Everything runs on the same machine. If you would rather not run your own networ
 
 This guide is a work in progress, not a complete hardened setup – treat the security notes below as general starting points, not a finished checklist.
 
+## Automated setup (bash)
+
+Most of the steps below can be run automatically on a fresh Ubuntu 24.04/26.04 or Debian 12/13 host or LXC container:
+
+```bash
+sudo apt update && sudo apt install -y git
+sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/loralarm.org
+sudo bash /opt/loralarm/loralarm.org/server/deploy/setup.sh
+```
+
+The script is idempotent (safe to re-run) and takes care of: base packages, the ChirpStack and ntfy apt repositories, the PostgreSQL role and database with a generated password (kept in `/etc/loralarm/setup-secrets.env`, 600 root), the ChirpStack MQTT/JSON configuration, the `loralarm` user, the Python venv, config placeholders in `/etc/loralarm/` and a ready systemd unit. Set `SKIP_NTFY=1` to leave out ntfy.
+
+The parts that need your input cannot be automated — the script prints a checklist at the end: the ChirpStack admin password, application/device/profile and codec, your own `devices.json`, tokens and VAPID keys, the gateway and the HTTPS tunnel. The manual steps below remain the reference both for what the script does and for the parts it cannot do. Validated on a fresh Debian 13 LXC container (full run plus idempotent re-runs) — if anything fails on your platform, the manual steps are the fallback.
+
 ## 1. The server
 
 ```bash

@@ -22,6 +22,20 @@ Allt installeras på samma maskin. Vill du inte drifta egen nätverksserver går
 
 Den här guiden är under arbete och inte en komplett härdad installation – se säkerhetsnoteringarna nedan som allmänna utgångspunkter, inte en färdig checklista.
 
+## Automatisk installation (bash)
+
+De flesta stegen nedan kan köras automatiskt på en ny Ubuntu 24.04/26.04- eller Debian 12/13-värd eller LXC-container:
+
+```bash
+sudo apt update && sudo apt install -y git
+sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/loralarm.org
+sudo bash /opt/loralarm/loralarm.org/server/deploy/setup.sh
+```
+
+Skriptet är idempotent (säkert att köra om) och sköter: grundpaket, ChirpStacks och ntfys apt-källor, PostgreSQL-rollen och databasen med genererat lösenord (sparas i `/etc/loralarm/setup-secrets.env`, 600 root), ChirpStacks MQTT/JSON-konfiguration, användaren `loralarm`, Python-venv, konfigureringsmallar i `/etc/loralarm/` och en färdig systemd-enhet. Sätt `SKIP_NTFY=1` för att utelämna ntfy.
+
+Det som kräver dina uppgifter kan inte automatiseras – skriptet skriver ut en checklista i slutet: ChirpStacks adminlösenord, applikation/enhet/profil och codec, din egen `devices.json`, token och VAPID-nycklar, gatewayn och HTTPS-tunneln. De manuella stegen nedan är referensen både för vad skriptet gör och för de delar det inte kan göra. Validerat på en ny Debian 13 LXC-container (full körning plus omkörning) – om något fallerar på din plattform är de manuella stegen reservvägen.
+
 ## 1. Servern
 
 ```bash
