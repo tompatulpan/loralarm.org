@@ -9,11 +9,17 @@
 # Run as root:        sudo bash server/deploy/setup.sh
 # Idempotent:         safe to re-run; existing config and secrets are kept.
 # Optional env vars:  SKIP_NTFY=1 to leave out ntfy,
+#                     WEB_HOST=<ip> to bind the loralarm web app to another
+#                     address (default 127.0.0.1: cloudflared on the same host;
+#                     use the LAN address if the tunnel runs elsewhere),
 #                     REPO_URL / INSTALL_DIR to override the defaults.
+# Ports: ChirpStack UI 8081 (moved off its default 8080), loralarm web app 8080.
 #
-# Validated on a fresh Debian 13 (trixie) LXC, 2026-12-20: full run plus
-# idempotent re-runs. Steps that need human input (ChirpStack admin password,
-# devices, tokens, gateway, HTTPS tunnel) are listed at the end.
+# Validated on a fresh Debian 13 (trixie) LXC, 2026-12-20: full install plus
+# idempotent re-run with this version (8081 / WEB_HOST / ALTER ROLE included).
+# Ubuntu 24.04/26.04 still untested.
+# Steps that need human input (ChirpStack admin password, devices, tokens,
+# gateway, HTTPS tunnel) are listed at the end.
 set -euo pipefail
 
 REPO_URL=${REPO_URL:-https://github.com/tompatulpan/loralarm.org.git}
@@ -22,6 +28,7 @@ CONF=/etc/loralarm
 LIB=/var/lib/loralarm
 SECRETS=$CONF/setup-secrets.env
 SKIP_NTFY=${SKIP_NTFY:-0}
+WEB_HOST=${WEB_HOST:-127.0.0.1}
 CS_TOML=/etc/chirpstack/chirpstack.toml
 
 log()  { printf '\n== %s ==\n' "$*"; }
@@ -45,7 +52,7 @@ log "Installing base packages"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
     curl git gpg ca-certificates openssl \
-    python3 python3-venv \
+    python3 python3-venv tzdata \
     mosquitto mosquitto-clients \
     redis-server redis-tools \
     postgresql \
@@ -68,8 +75,6 @@ Signed-By: /etc/apt/keyrings/chirpstack.gpg
 EOF
 fi
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    chirpstack chirpstack-gateway-bridge
 
 # --- 3. PostgreSQL role and database -------------------------------------------
 # Password is generated once and kept in $SECRETS (600 root:root); re-runs reuse it.
@@ -83,14 +88,20 @@ fi
 # shellcheck disable=SC1090
 . "$SECRETS"
 
-if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='chirpstack'" | grep -q 1; then
+# Query into a variable (not "| grep -q") so pipefail cannot trip on SIGPIPE.
+pg_exists() { [ "$(runuser -u postgres -- psql -tAc "$1")" = "1" ]; }
+
+if ! pg_exists "SELECT 1 FROM pg_roles WHERE rolname='chirpstack'"; then
     runuser -u postgres -- psql -v ON_ERROR_STOP=1 \
         -c "create role chirpstack with login password '$CHIRPSTACK_DB_PASSWORD';"
     note "created role chirpstack"
 else
-    note "role chirpstack already exists - keeping it (password not changed)"
+    # Keeps the role in sync with the secrets file (and so with the DSN below).
+    runuser -u postgres -- psql -v ON_ERROR_STOP=1 \
+        -c "alter role chirpstack with login password '$CHIRPSTACK_DB_PASSWORD';"
+    note "role chirpstack already exists - password synced with $SECRETS"
 fi
-if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname='chirpstack'" | grep -q 1; then
+if ! pg_exists "SELECT 1 FROM pg_database WHERE datname='chirpstack'"; then
     runuser -u postgres -- psql -v ON_ERROR_STOP=1 \
         -c "create database chirpstack with owner chirpstack;"
     note "created database chirpstack"
@@ -101,10 +112,15 @@ runuser -u postgres -- psql -d chirpstack -v ON_ERROR_STOP=1 \
     -c "create extension if not exists pg_trgm;"
 
 # --- 4. ChirpStack configuration ------------------------------------------------
-# Two changes from the installation guide: the database DSN (with the generated
-# password) and the MQTT integration (JSON on localhost). Edited idempotently;
+# Changes from the installation guide: the database DSN (with the generated
+# password), the MQTT integration (JSON on localhost) and the web UI port
+# (8081, because the loralarm web app uses 8080). Edited idempotently;
 # the original file is backed up once as chirpstack.toml.bak-setup.
-log "Configuring ChirpStack ($CS_TOML)"
+# Installed here, after the database exists, so the package never starts
+# against a missing database.
+log "Installing and configuring ChirpStack ($CS_TOML)"
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    chirpstack chirpstack-gateway-bridge
 if [ ! -f "$CS_TOML.bak-setup" ]; then
     cp "$CS_TOML" "$CS_TOML.bak-setup"
 fi
@@ -183,10 +199,11 @@ else:
 
 set_key("integration.mqtt", "server", '"tcp://localhost:1883/"')
 set_key("integration.mqtt", "json", "true")
+set_key("api", "bind", '"0.0.0.0:8081"')
 
 with open(path, "w") as f:
     f.writelines(lines)
-print("   chirpstack.toml updated: postgresql dsn, integration.mqtt (json=true)")
+print("   chirpstack.toml updated: postgresql dsn, integration.mqtt (json=true), api bind :8081")
 PY
 
 # --- 5. ntfy ---------------------------------------------------------------------
@@ -231,6 +248,8 @@ fi
 # --- 6. core services -------------------------------------------------------------
 log "Enabling Mosquitto, Redis, PostgreSQL and ChirpStack"
 systemctl enable --now mosquitto redis-server postgresql chirpstack chirpstack-gateway-bridge
+# enable --now does not restart a running service: pick up the config edited above.
+systemctl restart chirpstack
 
 # --- 7. loralarm service user and code ---------------------------------------------
 log "Setting up the loralarm service"
@@ -270,6 +289,13 @@ fi
 
 # --- 9. systemd unit (git-clone layout) ------------------------------------------------
 log "Writing the systemd unit"
+# Behind a same-host tunnel the browser sees HTTPS, so the cookie keeps its
+# Secure flag; plain HTTP on a LAN address needs the insecure-cookie switch.
+WEB_COOKIE_FLAG=""
+if [ "$WEB_HOST" != "127.0.0.1" ]; then
+    WEB_COOKIE_FLAG=" --web-insecure-cookie"
+    note "WEB_HOST=$WEB_HOST: web app reachable on that address over plain HTTP - keep it off untrusted networks"
+fi
 cat > /etc/systemd/system/loralarm.service <<EOF
 [Unit]
 Description=LoRaLarm alarm service (MQTT -> alarms -> ntfy/Pushover + PWA)
@@ -289,9 +315,8 @@ ExecStart=$PYDIR/.venv/bin/python3 -m loralarm \\
     --pass-file $CONF/mqtt.pass \\
     --db $LIB/loralarm.db \\
     --ntfy-url $NTFY_URL \\
-    --web --web-host 0.0.0.0 --web-port 8080 \\
-    --static $INSTALL_DIR/PWA/web \\
-    --web-insecure-cookie
+    --web --web-host $WEB_HOST --web-port 8080$WEB_COOKIE_FLAG \\
+    --static $INSTALL_DIR/PWA/web
 
 Restart=always
 RestartSec=5
@@ -315,8 +340,9 @@ systemctl enable loralarm
 
 # --- 10. summary ------------------------------------------------------------------------
 log "Done - what remains manual"
+SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 cat <<EOF
-  1. ChirpStack UI: http://<server-ip>:8080 - log in admin/admin and CHANGE the
+  1. ChirpStack UI: http://${SERVER_IP:-<server-ip>}:8081 - log in admin/admin and CHANGE the
      password. Reach the UI via VPN/tunnel or HTTPS, not plain HTTP on a LAN.
   2. ChirpStack: create tenant -> application -> device-profile -> device (OTAA)
      and paste the payload codec into the device profile. The profile name is
@@ -328,7 +354,9 @@ cat <<EOF
      (paste the LORALARM_VAPID_* lines into loralarm.env)
   6. Gateway: point it at this server (UDP 1700 or MQTT) - preferably over a
      VPN tunnel, see the security section of the installation guide.
-  7. HTTPS for the PWA: Cloudflare Tunnel or a reverse proxy in front of port 8080.
+  7. HTTPS for the PWA: Cloudflare Tunnel or a reverse proxy in front of port 8080
+     (the web app listens on $WEB_HOST; set WEB_HOST=<lan-ip> and re-run if the
+     tunnel runs on another host).
   8. Start the service when 3-5 are done:
        systemctl start loralarm && journalctl -u loralarm -f
 EOF

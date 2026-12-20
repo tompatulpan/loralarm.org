@@ -43,3 +43,11 @@ user hamn
 topic read application/<hamn-app-id>/device/+/event/#
 topic write application/<hamn-app-id>/device/+/command/down
 topic readwrite loralarm/hamn/down/#
+
+# --- gateway MQTT forwarder (installation guide, step 3B) ---------------------
+# One user per gateway on the VPN listener: the gateway publishes event frames
+# and receives downlink commands, nothing else. Adjust the region prefix
+# (eu868 here) to your region.
+user gateway
+topic write eu868/gateway/+/event/+
+topic read eu868/gateway/+/command/#

@@ -32,9 +32,9 @@ sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/lor
 sudo bash /opt/loralarm/loralarm.org/server/deploy/setup.sh
 ```
 
-The script is idempotent (safe to re-run) and takes care of: base packages, the ChirpStack and ntfy apt repositories, the PostgreSQL role and database with a generated password (kept in `/etc/loralarm/setup-secrets.env`, 600 root), the ChirpStack MQTT/JSON configuration, the `loralarm` user, the Python venv, config placeholders in `/etc/loralarm/` and a ready systemd unit. Set `SKIP_NTFY=1` to leave out ntfy.
+The script is idempotent (safe to re-run) and takes care of: base packages, the ChirpStack and ntfy apt repositories, the PostgreSQL role and database with a generated password (kept in `/etc/loralarm/setup-secrets.env`, 600 root), the ChirpStack MQTT/JSON configuration, the `loralarm` user, the Python venv, config placeholders in `/etc/loralarm/` and a ready systemd unit. Set `SKIP_NTFY=1` to leave out ntfy. Two port choices to know about: the ChirpStack web UI is moved to port **8081** (the loralarm web app uses 8080), and the loralarm web app listens on `127.0.0.1` by default, which suits a Cloudflare Tunnel on the same host. Run with `WEB_HOST=<lan-ip>` if the tunnel runs on another machine.
 
-The parts that need your input cannot be automated — the script prints a checklist at the end: the ChirpStack admin password, application/device/profile and codec, your own `devices.json`, tokens and VAPID keys, the gateway and the HTTPS tunnel. The manual steps below remain the reference both for what the script does and for the parts it cannot do. Validated on a fresh Debian 13 LXC container (full run plus idempotent re-runs) — if anything fails on your platform, the manual steps are the fallback.
+The parts that need your input cannot be automated — the script prints a checklist at the end: the ChirpStack admin password, application/device/profile and codec, your own `devices.json`, tokens and VAPID keys, the gateway and the HTTPS tunnel. The manual steps below remain the reference both for what the script does and for the parts it cannot do. Validated on a fresh Debian 13 LXC container with the current script (full install plus idempotent re-run, 2026-12-20; Ubuntu 24.04/26.04 still untested). If anything fails on your platform, the manual steps are the fallback.
 
 ## 1. The server
 
@@ -55,7 +55,7 @@ If you run `setup.sh` you can skip this step — the script runs directly as roo
 Short version of ChirpStack's [Debian/Ubuntu quickstart](https://www.chirpstack.io/docs/getting-started/debian-ubuntu.html):
 
 ```bash
-sudo apt install mosquitto mosquitto-clients redis-server redis-tools postgresql gpg
+sudo apt install mosquitto mosquitto-clients redis-server redis-tools postgresql gpg curl
 ```
 
 ```bash
@@ -72,7 +72,7 @@ create extension pg_trgm;
 
 ```bash
 sudo mkdir -p /etc/apt/keyrings/
-sudo sh -c 'wget -q -O - https://artifacts.chirpstack.io/packages/chirpstack.key \
+sudo sh -c 'curl -fsSL https://artifacts.chirpstack.io/packages/chirpstack.key \
     | gpg --dearmor > /etc/apt/keyrings/chirpstack.gpg'
 ```
 
@@ -91,10 +91,13 @@ sudo apt update
 sudo apt install chirpstack chirpstack-gateway-bridge
 ```
 
-Point ChirpStack at Mosquitto. In v4 the section is called `[integration]` (singular):
+Point ChirpStack at Mosquitto. In v4 the section is called `[integration]` (singular). Also move the web UI off its default port 8080, which the loralarm web app uses (step 8):
 
 ```toml
 # /etc/chirpstack/chirpstack.toml
+[api]
+  bind = "0.0.0.0:8081"
+
 [integration]
   enabled = ["mqtt"]
 
@@ -105,10 +108,11 @@ Point ChirpStack at Mosquitto. In v4 the section is called `[integration]` (sing
 
 ```bash
 sudo systemctl enable --now mosquitto chirpstack
+sudo systemctl restart chirpstack   # picks up the edited config if it was already running
 sudo journalctl -u chirpstack -f
 ```
 
-Open `http://<server-ip>:8080` and log in with `admin` / `admin` – change the password right away.
+Open `http://<server-ip>:8081` and log in with `admin` / `admin` – change the password right away.
 
 Use a strong password for the `chirpstack` database role as well (not `chirpstack` as in the example above), and reach the web UI through the VPN/tunnel or HTTPS rather than plain HTTP on an untrusted network.
 
@@ -134,7 +138,29 @@ Two common setups:
 
 Configure the gateway to forward to the server's IP address on port 1700 (Semtech UDP packet forwarder).
 
-**B. The gateway runs the MQTT forwarder itself** (e.g. a gateway running ChirpStack Gateway OS): point it at the server's Mosquitto, using the same `eu868/gateway/#` topics.
+**B. The gateway runs the MQTT forwarder itself** (e.g. a gateway running ChirpStack Gateway OS): point it at the server's Mosquitto, using the same `eu868/gateway/#` topics. Mosquitto 2 only accepts local connections by default, so give the gateway its own authenticated listener, preferably on the VPN address (keep the local listener open for ChirpStack and the loralarm service):
+
+```
+# /etc/mosquitto/conf.d/gateway.conf
+per_listener_settings true
+
+listener 1883 localhost       # both IPv4 and IPv6 loopback (ChirpStack dials tcp://localhost:1883)
+allow_anonymous true
+
+listener 1883 10.8.0.1          # the server's VPN address
+allow_anonymous false
+password_file /etc/mosquitto/passwd
+acl_file /etc/mosquitto/gateway.acl
+```
+
+```bash
+sudo mosquitto_passwd -c /etc/mosquitto/passwd gateway
+sudo systemctl restart mosquitto
+```
+
+Start WireGuard before Mosquitto — otherwise the VPN listener cannot bind its address.
+
+Write the ACL for the `gateway` user from `server/deploy/mosquitto.acl.example` (the `user gateway` block at the end of the file).
 
 Check that frames are arriving:
 
@@ -180,10 +206,10 @@ mosquitto_sub -t 'application/+/device/+/event/up' -v
 ## 5. The loralarm service
 
 ```bash
-sudo useradd -r -s /usr/sbin/nologin loralarm
+sudo useradd -r -d /opt/loralarm -s /usr/sbin/nologin loralarm
 sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/loralarm.org
-sudo chown -R loralarm:loralarm /opt/loralarm/loralarm.org
-sudo -u loralarm git config --global --add safe.directory /opt/loralarm/loralarm.org
+sudo chown -R loralarm:loralarm /opt/loralarm
+sudo -H -u loralarm git config --global --add safe.directory /opt/loralarm/loralarm.org
 
 cd /opt/loralarm/loralarm.org/server/python
 sudo -u loralarm python3 -m venv .venv
@@ -207,13 +233,14 @@ Tokens and keys go in `/etc/loralarm/loralarm.env` (template: `server/deploy/lor
 Keep `/etc/loralarm/loralarm.env` readable only by root and the `loralarm` group (`chmod 640`, owner `root:loralarm`). `mqtt.pass` only needs `600` owned by `loralarm` (that is how `setup.sh` creates it) — the service runs as `loralarm` and needs no root access.
 
 ```bash
-sudo cp server/deploy/loralarm.service /etc/systemd/system/
+sudo cp ../deploy/loralarm.service /etc/systemd/system/
+# edit the unit first (see below) and create devices.json, mqtt.pass and the env file
 sudo systemctl daemon-reload
 sudo systemctl enable --now loralarm
 journalctl -u loralarm -f     # "service running", then one line per uplink
 ```
 
-If you ran `setup.sh` the unit is already written and enabled but not started — start it once `devices.json` and the tokens are filled in. For a manual install, edit `/etc/systemd/system/loralarm.service` before starting the service: the template assumes a different layout. Set `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, point `ExecStart` at `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, change the address in `--mqtt` and `--ntfy-url` to your own server, set `--static` to `/opt/loralarm/loralarm.org/PWA/web`, and change `ReadOnlyPaths` to `/opt/loralarm`. Create `/etc/loralarm/devices.json` and `/etc/loralarm/mqtt.pass`, plus `/var/lib/loralarm` owned by `loralarm`.
+If you ran `setup.sh` the unit is already written and enabled but not started — start it once `devices.json` and the tokens are filled in. For a manual install, edit `/etc/systemd/system/loralarm.service` before starting the service: the template assumes a different layout. Set `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, point `ExecStart` at `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, change the address in `--mqtt` and `--ntfy-url` to your own server, set `--static` to `/opt/loralarm/loralarm.org/PWA/web`, set `--web-host` to `127.0.0.1` (or the LAN address, see step 8), drop `--web-insecure-cookie` unless you use plain HTTP on a LAN, and change `ReadOnlyPaths` to `/opt/loralarm`. Create `/etc/loralarm/devices.json` and `/etc/loralarm/mqtt.pass`, plus `/var/lib/loralarm` owned by `loralarm`.
 
 More detail: [server/python/README.md](https://github.com/tompatulpan/loralarm.org/blob/main/server/python/README.md) and the deployment guide in `server/deploy/`.
 
@@ -231,7 +258,7 @@ sudo systemctl enable --now ntfy
 
 ```yaml
 # /etc/ntfy/server.yml
-base-url: "https://alarm.example.org"
+base-url: "https://ntfy.example.org"
 
 # required for push on iOS: ntfy then relays via ntfy.sh
 upstream-base-url: "https://ntfy.sh"
@@ -239,8 +266,10 @@ upstream-base-url: "https://ntfy.sh"
 
 ```bash
 sudo systemctl restart ntfy
-curl -d "Test from LoRaLarm" https://alarm.example.org/alarm-demo
+curl -d "Test from LoRaLarm" https://ntfy.example.org/alarm-demo
 ```
+
+ntfy needs its own hostname (the PWA from step 8 uses another one), routed to ntfy's port in the tunnel config below.
 
 Check which port ntfy listens on (`ss -tlnp | grep ntfy` — the Debian package defaults to port 80) and point the service's `--ntfy-url` at it; `setup.sh` detects the port automatically.
 
@@ -261,16 +290,24 @@ See [Pushover](/en/pushover/) for the phone app.
 
 ## 8. HTTPS and the PWA
 
-The status page and browser push need HTTPS. The simplest path is a Cloudflare Tunnel to the service's port 8080:
+The status page and browser push need HTTPS. The simplest path is a Cloudflare Tunnel to the service's port 8080. With cloudflared on the same host the service can stay on `127.0.0.1` (the `setup.sh` default); if the tunnel runs on another machine, bind the service to the server's LAN address with `--web-host <lan-ip>` (never `0.0.0.0`) and point the ingress at that address:
 
 ```yaml
 # ~/.cloudflared/config.yml
+tunnel: <tunnel-id>
+credentials-file: /home/<user>/.cloudflared/<tunnel-id>.json
+
 ingress:
-  - hostname: alarm.example.org
-    service: http://192.0.2.10:8080
+  - hostname: alarm.example.org      # the PWA / status page
+    service: http://127.0.0.1:8080
+  - hostname: ntfy.example.org       # ntfy (check its port, step 6)
+    service: http://127.0.0.1:80
+  - service: http_status:404         # required catch-all, must be last
 ```
 
-Run the service with `--web --web-port 8080` and generate the push keys once:
+The ChirpStack UI (port 8081) is deliberately not routed here — add a third hostname pointing at `http://127.0.0.1:8081` if you want it behind the tunnel too.
+
+Run the service with `--web --web-port 8080` (not 8081 – that is ChirpStack) and generate the push keys once:
 
 ```bash
 cd /opt/loralarm/loralarm.org/server/python
@@ -286,8 +323,8 @@ Protect the status page too: create web users (`web_users` in `devices.json`, wi
 
 ```bash
 cd /opt/loralarm/loralarm.org
-sudo -u loralarm git pull --ff-only
-sudo -u loralarm .venv/bin/pip install -r server/python/requirements.txt -r server/python/requirements-web.txt
+sudo -H -u loralarm git pull --ff-only
+sudo -u loralarm server/python/.venv/bin/pip install -r server/python/requirements.txt -r server/python/requirements-web.txt
 sudo systemctl restart loralarm
 ```
 
@@ -299,8 +336,8 @@ Review what you pull (`git log` / `git diff`) or pin to a tagged release – an 
 
 - **No uplinks:** `journalctl -u chirpstack-gateway-bridge -u chirpstack -f` – do the gateway's server address and port match?
 - **The service sends no alarms:** `journalctl -u loralarm` – the family name in `devices.json` must match a known family, otherwise nothing fires.
-- **No notification:** `curl -d "test" https://alarm.example.org/<topic>`; without `LORALARM_VAPID_*` every web push is dropped.
-- **502 from the tunnel:** `ss -tlnp | grep 8080` – is the service listening, and does cloudflared point at the right IP?
+- **No notification:** `curl -d "test" https://ntfy.example.org/<topic>`; without `LORALARM_VAPID_*` every web push is dropped.
+- **502 from the tunnel:** `ss -tlnp | grep 8080` – is the service listening (on the address cloudflared points at), and is port 8080 not taken by something else?
 
 ## Optional and legacy
 
