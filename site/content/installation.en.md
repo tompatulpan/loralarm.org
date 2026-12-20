@@ -48,6 +48,8 @@ reboot
 
 Then log in as the new user.
 
+If you run `setup.sh` you can skip this step — the script runs directly as root on the fresh host. The user and reboot above are for the manual path below and for basic hardening (your own sudo user instead of root logins).
+
 ## 2. ChirpStack and Mosquitto
 
 Short version of ChirpStack's [Debian/Ubuntu quickstart](https://www.chirpstack.io/docs/getting-started/debian-ubuntu.html):
@@ -109,6 +111,8 @@ sudo journalctl -u chirpstack -f
 Open `http://<server-ip>:8080` and log in with `admin` / `admin` – change the password right away.
 
 Use a strong password for the `chirpstack` database role as well (not `chirpstack` as in the example above), and reach the web UI through the VPN/tunnel or HTTPS rather than plain HTTP on an untrusted network.
+
+If you change the database password you must also update `dsn` under `[postgresql]` in `/etc/chirpstack/chirpstack.toml` to `postgres://chirpstack:<password>@localhost/chirpstack?sslmode=disable` — otherwise ChirpStack cannot reach the database. (`setup.sh` does both automatically: generates a strong password into `/etc/loralarm/setup-secrets.env` and writes it into the DSN.)
 
 ## 3. Gateway
 
@@ -200,7 +204,7 @@ The configuration is a single JSON file with one entry per device – start from
 
 Tokens and keys go in `/etc/loralarm/loralarm.env` (template: `server/deploy/loralarm.env.example`), never in git.
 
-Keep `/etc/loralarm/loralarm.env` and `mqtt.pass` readable only by root and the `loralarm` group (`chmod 640`, owner `root:loralarm`).
+Keep `/etc/loralarm/loralarm.env` readable only by root and the `loralarm` group (`chmod 640`, owner `root:loralarm`). `mqtt.pass` only needs `600` owned by `loralarm` (that is how `setup.sh` creates it) — the service runs as `loralarm` and needs no root access.
 
 ```bash
 sudo cp server/deploy/loralarm.service /etc/systemd/system/
@@ -209,7 +213,7 @@ sudo systemctl enable --now loralarm
 journalctl -u loralarm -f     # "service running", then one line per uplink
 ```
 
-Before enabling the service, edit `/etc/systemd/system/loralarm.service`: the template assumes a different layout. Set `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, point `ExecStart` at `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, change the address in `--mqtt` and `--ntfy-url` to your own server, set `--static` to `/opt/loralarm/loralarm.org/PWA/web`, and change `ReadOnlyPaths` to `/opt/loralarm`. Create `/etc/loralarm/devices.json` and `/etc/loralarm/mqtt.pass`, plus `/var/lib/loralarm` owned by `loralarm`.
+If you ran `setup.sh` the unit is already written and enabled but not started — start it once `devices.json` and the tokens are filled in. For a manual install, edit `/etc/systemd/system/loralarm.service` before starting the service: the template assumes a different layout. Set `WorkingDirectory=/opt/loralarm/loralarm.org/server/python`, point `ExecStart` at `/opt/loralarm/loralarm.org/server/python/.venv/bin/python3`, change the address in `--mqtt` and `--ntfy-url` to your own server, set `--static` to `/opt/loralarm/loralarm.org/PWA/web`, and change `ReadOnlyPaths` to `/opt/loralarm`. Create `/etc/loralarm/devices.json` and `/etc/loralarm/mqtt.pass`, plus `/var/lib/loralarm` owned by `loralarm`.
 
 More detail: [server/python/README.md](https://github.com/tompatulpan/loralarm.org/blob/main/server/python/README.md) and the deployment guide in `server/deploy/`.
 
@@ -237,6 +241,8 @@ upstream-base-url: "https://ntfy.sh"
 sudo systemctl restart ntfy
 curl -d "Test from LoRaLarm" https://alarm.example.org/alarm-demo
 ```
+
+Check which port ntfy listens on (`ss -tlnp | grep ntfy` — the Debian package defaults to port 80) and point the service's `--ntfy-url` at it; `setup.sh` detects the port automatically.
 
 By default ntfy has no access control – anyone who can reach the server can publish to or subscribe to your topics. Enable authentication with ACLs (`auth-file` in `server.yml`), or keep ntfy reachable only through the VPN/tunnel.
 
@@ -274,7 +280,7 @@ sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
 
 On iPhone: open the page in Safari → *Share* → *Add to Home Screen* → *Notifications* → enable push. A regular tab receives no push (iOS 16.4+).
 
-Protect the status page too: create web users (`web_users` in `devices.json`, with tokens from `LORALARM_WEB_TOKEN_*` in the env file) so the fleet status requires login – otherwise anyone who can reach the port can read it. Cloudflare Access in front of the tunnel is another option.
+Protect the status page too: create web users (`web_users` in `devices.json`, with tokens from `LORALARM_TOKEN_*` in the env file (one variable per user, see `loralarm.env.example`)) so the fleet status requires login – otherwise anyone who can reach the port can read it. Cloudflare Access in front of the tunnel is another option.
 
 ## Upgrading
 
