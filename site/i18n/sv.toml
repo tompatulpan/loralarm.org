@@ -38,6 +38,9 @@ other = "system.status"
 [statusPill]
 other = "3 AKTIVA LARM · 10 ENHETER ONLINE"
 
+[statusDemoNote]
+other = "Demodata – inte ett livesystem"
+
 [signalTitle]
 other = "Signalstyrka (staplar efter RSSI/SNR)"
 

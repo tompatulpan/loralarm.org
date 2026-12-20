@@ -38,6 +38,9 @@ other = "system.status"
 [statusPill]
 other = "3 ACTIVE ALARMS · 10 DEVICES ONLINE"
 
+[statusDemoNote]
+other = "Demo data – not a live system"
+
 [signalTitle]
 other = "Signal strength (bars by RSSI/SNR)"
 

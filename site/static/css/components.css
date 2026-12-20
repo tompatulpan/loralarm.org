@@ -119,6 +119,12 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
   padding: 20px;
   box-shadow: var(--shadow);
 }
+.panel-demo {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 10px 4px 0;
+}
 .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
 .panel-title { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
 .pill { font-family: var(--mono); font-size: 11px; padding: 3px 10px; border-radius: 99px; border: 1px solid; white-space: nowrap; }
