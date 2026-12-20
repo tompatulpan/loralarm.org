@@ -2,7 +2,7 @@
 title: "Installation"
 ---
 
-*Last updated 2026-12-06. The commands are written for Ubuntu Server 26.04 LTS and also work on 24.04 LTS. Tested in a VM – a mini-PC or a Raspberry Pi works just as well.*
+*Last updated 2026-12-20. The commands are written for Ubuntu Server 26.04 LTS and also work on 24.04 LTS. Tested in a VM – a mini-PC or a Raspberry Pi works just as well.*
 
 ## How the parts fit together
 
@@ -19,6 +19,8 @@ LoRa device → gateway → ChirpStack → Mosquitto → loralarm service → yo
 | [Pushover](https://pushover.net/) | Push notifications to iPhone – proprietary software (ntfy on iOS relies on ntfy.sh upstream and can be less reliable) |
 
 Everything runs on the same machine. If you would rather not run your own network server, [The Things Stack](https://www.thethingsnetwork.org/) can replace steps 2–4.
+
+This guide is a work in progress, not a complete hardened setup – treat the security notes below as general starting points, not a finished checklist.
 
 ## 1. The server
 
@@ -92,6 +94,8 @@ sudo journalctl -u chirpstack -f
 
 Open `http://<server-ip>:8080` and log in with `admin` / `admin` – change the password right away.
 
+Use a strong password for the `chirpstack` database role as well (not `chirpstack` as in the example above), and reach the web UI through the VPN/tunnel or HTTPS rather than plain HTTP on an untrusted network.
+
 ## 3. Gateway
 
 Two common setups:
@@ -119,6 +123,28 @@ Check that frames are arriving:
 ```bash
 mosquitto_sub -t 'eu868/gateway/#' -v
 ```
+
+### Security: protect the gateway link
+
+The LoRaWAN payload is encrypted end to end between device and ChirpStack, but the link
+from the gateway to the server is not: Semtech UDP (port 1700) and plain MQTT send
+metadata and framed payloads in clear text. Recommended setup:
+
+- **Run a VPN from the gateway to the server.** Many gateways can act as a VPN client
+  (WireGuard or OpenVPN). Tunnel the gateway traffic to the server and forward UDP 1700
+  or MQTT only inside the tunnel — then no gateway port needs to be open on the internet
+  or trusted on the LAN.
+- **Do not expose ChirpStack, Mosquitto or port 1700 directly to the internet.** If a VPN
+  is not possible, use MQTT over TLS with username/password as a minimum, and firewall
+  the ports so only the gateway and the service can reach them.
+- **Restrict the command topics.** Downlinks can change device settings, so only the
+  loralarm service (and you) may publish to `.../command/#` — see the ACL example in
+  `server/deploy/mosquitto.acl.example`.
+- **Harden the hosts:** SSH keys instead of passwords, automatic security updates, and
+  change the default credentials on the gateway.
+
+A VPN also gives you a private address plan for the gateways, which makes the firewall
+rules and the ACLs above much simpler.
 
 ## 4. Application, device and codec
 
@@ -160,6 +186,8 @@ The configuration is a single JSON file with one entry per device – start from
 
 Tokens and keys go in `/etc/loralarm/loralarm.env` (template: `server/deploy/loralarm.env.example`), never in git.
 
+Keep `/etc/loralarm/loralarm.env` and `mqtt.pass` readable only by root and the `loralarm` group (`chmod 640`, owner `root:loralarm`).
+
 ```bash
 sudo cp server/deploy/loralarm.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -196,6 +224,8 @@ sudo systemctl restart ntfy
 curl -d "Test from LoRaLarm" https://alarm.example.org/alarm-demo
 ```
 
+By default ntfy has no access control – anyone who can reach the server can publish to or subscribe to your topics. Enable authentication with ACLs (`auth-file` in `server.yml`), or keep ntfy reachable only through the VPN/tunnel.
+
 The app and subscriptions: see [ntfy](/en/ntfy/).
 
 ## 7. Pushover
@@ -230,6 +260,8 @@ sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
 
 On iPhone: open the page in Safari → *Share* → *Add to Home Screen* → *Notifications* → enable push. A regular tab receives no push (iOS 16.4+).
 
+Protect the status page too: create web users (`web_users` in `devices.json`, with tokens from `LORALARM_WEB_TOKEN_*` in the env file) so the fleet status requires login – otherwise anyone who can reach the port can read it. Cloudflare Access in front of the tunnel is another option.
+
 ## Upgrading
 
 ```bash
@@ -241,6 +273,8 @@ sudo systemctl restart loralarm
 
 `devices.json` and the database live outside git – never run `git clean -fdx` in this checkout.
 
+Review what you pull (`git log` / `git diff`) or pin to a tagged release – an alarm system should not silently track `main`.
+
 ## Troubleshooting
 
 - **No uplinks:** `journalctl -u chirpstack-gateway-bridge -u chirpstack -f` – do the gateway's server address and port match?
@@ -250,6 +284,6 @@ sudo systemctl restart loralarm
 
 ## Optional and legacy
 
-- **Node-RED (legacy):** the first alarm flows were built in Node-RED and still work as a parallel path ([flows](https://codeberg.org/loralarm/node-red-applications)). The loralarm service does the same job today, so Node-RED is only needed if you want to build flows visually: `bash <(curl -sL https://raw.githubusercontent.com/node-red/linux-installers/master/deb/update-nodejs-and-nodered)` (Node-RED 5 with Node.js 24).
+- **Node-RED (legacy):** the first alarm flows were built in Node-RED and still work as a parallel path ([flows](https://codeberg.org/loralarm/node-red-applications)). The loralarm service does the same job today, so Node-RED is only needed if you want to build flows visually: `bash <(curl -sL https://raw.githubusercontent.com/node-red/linux-installers/master/deb/update-nodejs-and-nodered)` (Node-RED 5 with Node.js 24) – download and read the script first instead of piping curl straight to bash.
 - **InfluxDB + Grafana:** the history dashboard is a work in progress and not finished – it will be documented here once it is.
 - **Docker Compose instead of packages:** [ChirpStack's docker-compose](https://www.chirpstack.io/docs/getting-started/docker.html) brings up ChirpStack, Mosquitto, PostgreSQL and Redis in one go; upgrade with `docker compose pull`.
