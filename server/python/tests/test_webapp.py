@@ -16,8 +16,8 @@ from loralarm.webapp import COOKIE, LOGIN_LOCKOUT_AFTER, create_app
 
 from .common import DEV_EUI, OTHER_EUI, T0, make_config, make_uplink, sensor_obj
 
-ADMIN = {"name": "anna", "token": "admin-token-" + "a" * 32, "role": "admin"}
-USER = {"name": "bosse", "token": "user-token-" + "b" * 32, "role": "user"}
+ADMIN = {"name": "alice", "token": "admin-token-" + "a" * 32, "role": "admin"}
+USER = {"name": "bob", "token": "user-token-" + "b" * 32, "role": "user"}
 
 HEADERS = {"X-Requested-With": "loralarm"}
 PUSH = "https://fcm.googleapis.com/fcm/send/xyz"
@@ -79,13 +79,13 @@ class AuthTest(unittest.TestCase):
         login(client, USER["token"])
         r = client.get("/api/me")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json(), {"name": "bosse", "role": "user"})
+        self.assertEqual(r.json(), {"name": "bob", "role": "user"})
 
     def test_good_token_sets_session_cookie_and_api_needs_it(self):
         client, _, _ = make_client()
         r = login(client, USER["token"])
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["name"], "bosse")
+        self.assertEqual(r.json()["name"], "bob")
         self.assertIn(COOKIE, r.cookies)
         self.assertEqual(client.get("/api/devices").status_code, 200)
         anon = make_client()[0]
@@ -100,7 +100,7 @@ class AuthTest(unittest.TestCase):
 
     def test_disabled_user_cannot_login(self):
         client, _, log = make_client()
-        log.seed_users([ADMIN])   # bosse removed -> disabled
+        log.seed_users([ADMIN])   # bob removed -> disabled
         self.assertEqual(login(client, USER["token"]).status_code, 401)
 
 
@@ -180,7 +180,7 @@ class ArmedApiTest(unittest.TestCase):
         row = log._conn.execute(
             "select active, user from events where kind='armed' order by id desc limit 1"
         ).fetchone()
-        self.assertEqual(row, (0, "bosse"))
+        self.assertEqual(row, (0, "bob"))
 
     def test_disarmed_device_hides_alarms_in_state_and_fleet_until_rearmed(self):
         client, engine, _ = make_client()
@@ -198,7 +198,7 @@ class ArmedApiTest(unittest.TestCase):
 
     def test_disarm_forever_and_any_snooze_need_no_role(self):
         client, engine, _ = make_client()
-        login(client, USER["token"])            # bosse is a plain user
+        login(client, USER["token"])            # bob is a plain user
         r = client.put(f"/api/devices/{DEV_EUI}/armed", json={"armed": False}, headers=HEADERS)
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(r.json()["until"])
@@ -349,7 +349,7 @@ class PushApiTest(unittest.TestCase):
         sub = {"endpoint": PUSH, "keys": {"p256dh": "p", "auth": "a"}}
         login(c2, ADMIN["token"])
         c2.post("/api/push/subscribe", json=sub, headers=HEADERS)
-        login(c2, USER["token"])     # same client now carries bosse's session
+        login(c2, USER["token"])     # same client now carries bob's session
         r = c2.request("DELETE", "/api/push/subscribe", json=sub, headers=HEADERS)
         self.assertFalse(r.json()["ok"])
         self.assertIsNotNone(log2.endpoint_id(PUSH))
@@ -471,7 +471,7 @@ def make_group_client():
     from fastapi.testclient import TestClient
     ungrouped = "0a0b0c0d0e0f1011"
     users = [ADMIN,
-             {"name": "bosse", "token": USER["token"], "role": "user", "groups": ["kund-a"]},
+             {"name": "bob", "token": USER["token"], "role": "user", "groups": ["kund-a"]},
              {"name": "carin", "token": "carin-token-" + "c" * 32, "role": "user"}]
     log = EventLog(None)
     log.seed_users(users)
@@ -522,7 +522,7 @@ class RecentAlarmsTest(unittest.TestCase):
         client, engine = self.client_for("level")
         self.fire(engine)
         self.fire(engine, motion=0)                      # level mode: clears
-        engine.set_armed(DEV_EUI, False, utc_now() + timedelta(hours=1), user="bosse")
+        engine.set_armed(DEV_EUI, False, utc_now() + timedelta(hours=1), user="bob")
         state = client.get("/api/state").json()
         self.assertEqual((state["alarms"], state["recent"]), ([], []))
 
@@ -632,7 +632,7 @@ class GroupAccessApiTest(unittest.TestCase):
         login(self.client, self.users[2]["token"])                       # carin: only ungrouped
         self.assertEqual(self.client.get("/api/state").json()["alarms"], [])
         self.assertEqual(self.client.get("/api/events?hours=87600").json()["events"], [])
-        login(self.client, USER["token"])                                # bosse: kund-a
+        login(self.client, USER["token"])                                # bob: kund-a
         alarms = self.client.get("/api/state").json()["alarms"]
         self.assertEqual([a["dev_eui"] for a in alarms], [DEV_EUI])
         events = self.client.get("/api/events?hours=87600").json()["events"]
@@ -673,7 +673,7 @@ class GatewayApiTest(unittest.TestCase):
     does not — and a lost gateway never reaches the users as a lost-connection
     alarm for their devices."""
 
-    GW = "a84041ffff1a2b3c"
+    GW = "a84041000000d3"
 
     def make(self, gateway_stale_s=60.0):
         from fastapi.testclient import TestClient

@@ -21,7 +21,7 @@ nothing else.
 Usage:
     python3 nodered_copy_flow.py <input.json> <output.json> --to 2
     python3 nodered_copy_flow.py ../components/flow_sensor_rui.json \\
-        flow_sensor2_rui.json --to 2 --broker 192.168.2.26
+        flow_sensor2_rui.json --to 2 --broker 192.0.2.26
 
 Bulk copy (one output file per sensor, e.g. sensors 2-16 with no subflows,
 or 17-32 for later scaling) via --to-range; the output path then needs a
@@ -133,7 +133,7 @@ CONFIG_TYPES = {
 
 # Per-deployment defaults.  Values that are None keep the template value.
 DEFAULTS = {
-    "broker": "192.168.2.26",        # local MQTT broker (TTN broker is never touched)
+    "broker": "192.0.2.26",        # local MQTT broker (TTN broker is never touched)
     "broker_port": "1883",
     "ntfy_base": "127.0.0.1:8075",   # self-hosted ntfy, used as ntfy_base/<topic>
     "chirpstack_base": "localhost:8080",  # ChirpStack API for downlinks

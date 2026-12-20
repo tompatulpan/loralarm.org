@@ -39,12 +39,12 @@
     }
   },
   "devices": {
-    "a84041a5d7598dd0": {
+    "a84041000000d1": {
       "name": "Door1",
       "family": "Dragino Switch LDS02",
       "ntfy_topic": "door1"
     },
-    "a84041e3d189503d": {
+    "a84041000000d2": {
       "name": "Door2",
       "family": "Dragino Switch LDS02",
       "ntfy_topic": "door2",

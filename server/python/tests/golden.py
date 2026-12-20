@@ -29,7 +29,7 @@ from .common import DEV_EUI, OTHER_EUI, T0, make_uplink, sensor_obj
 GOLDEN = Path(__file__).resolve().parent / "golden" / "engine.json"
 FIXTURES = Path(__file__).resolve().parent.parent.parent / "chirpstack" / "fixtures"
 
-DOOR_EUI = "a84041a5d7598dd0"
+DOOR_EUI = "a84041000000d1"
 BARE_EUI = "0102030405060708"
 LDS02 = "Dragino Switch LDS02"
 PUSH = {"pushover_user": "u", "pushover_token": "t"}

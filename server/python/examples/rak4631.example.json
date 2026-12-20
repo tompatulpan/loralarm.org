@@ -51,7 +51,7 @@
     }
   },
   "devices": {
-    "ac1f09fffe1003ae": {
+    "ac1f09fffe0000a2": {
       "name": "sensor3",
       "family": "RAK4631",
       "application_id": "${LORALARM_CS_APP_LARM}",

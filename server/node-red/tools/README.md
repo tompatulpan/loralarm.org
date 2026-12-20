@@ -17,7 +17,7 @@ python3 nodered_copy_flow.py ../components/flow_sensor_rui.json flow_sensor2_rui
 # new sensor 3 with deployment overrides
 python3 nodered_copy_flow.py ../components/flow_sensor_arduino_rak4631.json \
     flow_sensor3.json --to 3 \
-    --broker 192.168.2.26 --broker-port 1883 \
+    --broker 192.0.2.26 --broker-port 1883 \
     --ntfy-base 127.0.0.1:8075 \
     --chirpstack-base localhost:8080 \
     --ttn-app larm-test@ttn

@@ -11,7 +11,7 @@ from loralarm.service import Engine
 from .common import T0, make_config, make_uplink
 from .test_engine import RecordingNotifier
 
-EUI = "ac1f09fffe12da63"
+EUI = "ac1f09fffe0000a1"
 KIND = AlarmKind("battery_shutdown")
 
 

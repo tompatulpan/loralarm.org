@@ -16,7 +16,7 @@ class FromJsonTest(unittest.TestCase):
     def test_missing_fport_defaults_to_zero(self):
         ev = {
             "time": "2026-11-09T15:33:14.527766598+00:00",
-            "deviceInfo": {"devEui": "AC1F09FFFE1003AE", "deviceName": "sensor3",
+            "deviceInfo": {"devEui": "AC1F09FFFE0000A2", "deviceName": "sensor3",
                            "applicationName": "Larm", "deviceProfileName": "RAK4631"},
             "data": "Czk=",
             "object": {"temperature": 32},

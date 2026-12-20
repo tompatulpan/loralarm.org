@@ -22,7 +22,7 @@
     "pushover_token": "${LORALARM_PUSHOVER_TOKEN}"
   },
   "devices": {
-    "24e124535d243458": {
+    "24e124000000a3": {
       "name": "Button 1",
       "family": "Smart Button [Milesight]",
       "ntfy_topic": "button1"

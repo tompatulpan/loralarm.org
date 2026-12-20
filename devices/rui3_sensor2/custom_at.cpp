@@ -355,7 +355,7 @@ int status_handler(SERIAL_PORT port, char *cmd, stParam *param)
 	String value_str = "";
 	int nw_mode = 0;
 	int region_set = 0;
-	uint8_t key_eui[16] = {0}; // efadff29c77b4829acf71e1a6e76f713
+	uint8_t key_eui[16] = {0};
 
 	if ((param->argc == 1 && !strcmp(param->argv[0], "?")) || (param->argc == 0))
 	{

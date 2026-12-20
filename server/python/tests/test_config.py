@@ -138,18 +138,18 @@ class GatewaySectionTest(unittest.TestCase):
     names and an optional threshold — nothing that can break the alarm path."""
 
     def test_gateways_are_parsed_and_ids_lowercased(self):
-        cfg = Config({"gateways": {"A84041FFFF1A2B3C": {"name": "Basenhet", "stale_s": 60}}})
-        self.assertEqual(list(cfg.gateways), ["a84041ffff1a2b3c"])
-        gw = cfg.gateways["a84041ffff1a2b3c"]
-        self.assertEqual((gw.gateway_id, gw.name, gw.stale_s), ("a84041ffff1a2b3c", "Basenhet", 60))
+        cfg = Config({"gateways": {"A84041000000D3": {"name": "Basenhet", "stale_s": 60}}})
+        self.assertEqual(list(cfg.gateways), ["a84041000000d3"])
+        gw = cfg.gateways["a84041000000d3"]
+        self.assertEqual((gw.gateway_id, gw.name, gw.stale_s), ("a84041000000d3", "Basenhet", 60))
 
     def test_an_empty_entry_is_a_watched_gateway_with_defaults(self):
-        gw = Config({"gateways": {"a84041ffff1a2b3c": {}}}).gateways["a84041ffff1a2b3c"]
+        gw = Config({"gateways": {"a84041000000d3": {}}}).gateways["a84041000000d3"]
         self.assertEqual((gw.name, gw.stale_s), ("", 0.0))   # 0 = the service default
 
     def test_bad_entries_warn_and_are_skipped(self):
         with self.assertLogs("loralarm.config", level="WARNING") as cm:
-            cfg = Config({"gateways": {"a84041ffff1a2b3c": "Basenhet",
+            cfg = Config({"gateways": {"a84041000000d3": "Basenhet",
                                        "a84041ffff1a2b3d": {"name": "Ok", "stale": 60,
                                                             "stale_s": True}}})
         self.assertEqual(list(cfg.gateways), ["a84041ffff1a2b3d"])
@@ -163,7 +163,7 @@ class GatewaySectionTest(unittest.TestCase):
     def test_a_non_positive_threshold_is_ignored(self):
         """stale_s <= 0 would make the gateway lost on the first tick."""
         with self.assertLogs("loralarm.config", level="WARNING") as cm:
-            cfg = Config({"gateways": {"a84041ffff1a2b3c": {"stale_s": 0},
+            cfg = Config({"gateways": {"a84041000000d3": {"stale_s": 0},
                                        "a84041ffff1a2b3d": {"stale_s": -5}}})
         self.assertEqual([g.stale_s for g in cfg.gateways.values()], [0.0, 0.0])
         self.assertEqual(sum("stale_s" in line for line in cm.output), 2)
@@ -173,7 +173,7 @@ class GatewaySectionTest(unittest.TestCase):
 
     def test_a_wrong_section_is_ignored(self):
         with self.assertLogs("loralarm.config", level="WARNING") as cm:
-            cfg = Config({"gateways": ["a84041ffff1a2b3c"]})
+            cfg = Config({"gateways": ["a84041000000d3"]})
         self.assertEqual(cfg.gateways, {})
         self.assertIn("expected an object", "\n".join(cm.output))
 

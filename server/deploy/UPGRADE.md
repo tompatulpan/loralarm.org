@@ -2,7 +2,7 @@
 
 The two ways a host can run the service, and the routine for each kind of
 change. Everything here is practiced, not theoretical: the examples are the
-2026-12-11 upgrade of the `lora2` host (192.168.2.204) to the battery quiet
+2026-12-11 upgrade of the `lora2` host (192.0.2.204) to the battery quiet
 window release.
 
 ## Which flow is my host?
@@ -56,7 +56,7 @@ nano ~/devices.json
 python3 -m json.tool ~/devices.json > /dev/null && echo valid
 
 # 3. install over the deployed copy, preserving ownership/permissions
-sudo install -o tomas -g loralarm -m 640 ~/devices.json \
+sudo install -o loralarm -g loralarm -m 640 ~/devices.json \
     /opt/loralarm/loralarm.org/server/python/devices.json
 
 # 4. confirm — the reload line appears on the next uplink/watchdog tick

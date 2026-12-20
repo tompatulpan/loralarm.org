@@ -160,7 +160,7 @@ Stage B:  B1.2 boot outcome = third line: "[SETUP] join() returned false — cac
           first FCnt after reboot = 0  (B1.5: fCnt 3 -> 0, counter RESET)
 Stage B:  B2 outcome = U   boot line: join() refused, then "[JOIN-CB] ... join fail!
           Next retry in 255 s (auto-rejoin active)" — the stack retries on its own
-Stage B:  node = sensor15, DevEUI AC1F09FFFE12D9A3, RAK3172 EVB (USB powered, ~3.3 V)
+Stage B:  node = sensor15, DevEUI AC1F09FFFE0000A4, RAK3172 EVB (USB powered, ~3.3 V)
 Stage C:  T0 = __________  link check due at __________  FAILED at __________
           rejoined at __________  gateway was on at __________  recovery = ____ min
           FCnt reset seen in ChirpStack? yes/no

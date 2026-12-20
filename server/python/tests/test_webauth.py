@@ -14,27 +14,27 @@ from .common import DEV_EUI, OTHER_EUI
 class UserSeedTest(unittest.TestCase):
     def test_seed_creates_users_with_hashed_tokens_and_config_wins(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "secret-1", "role": "admin"},
-                        {"name": "bosse", "token": "secret-2"}])
+        log.seed_users([{"name": "alice", "token": "secret-1", "role": "admin"},
+                        {"name": "bob", "token": "secret-2"}])
         u = log.user_by_token_hash(hash_token("secret-1"))
-        self.assertEqual((u["name"], u["role"]), ("anna", "admin"))
+        self.assertEqual((u["name"], u["role"]), ("alice", "admin"))
         # raw token is nowhere in the DB
         raw = log._conn.execute("select count(*) from users where token_hash = 'secret-1'"
                                 ).fetchone()[0]
         self.assertEqual(raw, 0)
-        # re-seed without bosse: he is disabled, anna's token still works
-        log.seed_users([{"name": "anna", "token": "secret-1", "role": "admin"}])
+        # re-seed without bob: he is disabled, alice's token still works
+        log.seed_users([{"name": "alice", "token": "secret-1", "role": "admin"}])
         self.assertIsNone(log.user_by_token_hash(hash_token("secret-2")))
-        bosse = log._conn.execute("select disabled from users where name='bosse'").fetchone()
-        self.assertEqual(bosse[0], 1)
-        # rotating anna's token invalidates the old one
-        log.seed_users([{"name": "anna", "token": "secret-3", "role": "user"}])
+        bob = log._conn.execute("select disabled from users where name='bob'").fetchone()
+        self.assertEqual(bob[0], 1)
+        # rotating alice's token invalidates the old one
+        log.seed_users([{"name": "alice", "token": "secret-3", "role": "user"}])
         self.assertIsNone(log.user_by_token_hash(hash_token("secret-1")))
         self.assertEqual(log.user_by_token_hash(hash_token("secret-3"))["role"], "user")
 
     def test_seed_empty_disables_everyone(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "x"}])
+        log.seed_users([{"name": "alice", "token": "x"}])
         log.seed_users([])
         self.assertIsNone(log.user_by_token_hash(hash_token("x")))
 
@@ -98,10 +98,10 @@ class UserSeedTest(unittest.TestCase):
         self.assertEqual(stored, hash_token(sid))
 
     def test_config_parses_web_users(self):
-        cfg = Config({"web_users": [{"name": "anna", "token": "t", "role": "admin"},
+        cfg = Config({"web_users": [{"name": "alice", "token": "t", "role": "admin"},
                                     {"name": "broken"}]})
         self.assertEqual(cfg.web_users,
-                         [{"name": "anna", "token": "t", "role": "admin", "groups": []}])
+                         [{"name": "alice", "token": "t", "role": "admin", "groups": []}])
 
 
 class GroupAccessTest(unittest.TestCase):
@@ -118,13 +118,13 @@ class GroupAccessTest(unittest.TestCase):
 
     def test_groups_are_stored_and_follow_the_config(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t", "groups": ["b", "a", "a"]}])
+        log.seed_users([{"name": "alice", "token": "t", "groups": ["b", "a", "a"]}])
         u = log.user_by_token_hash(hash_token("t"))
         self.assertEqual(u["groups"], ["a", "b"])
         sid = log.create_session(u["id"])
         self.assertEqual(log.resolve_session(sid)["groups"], ["a", "b"])
         # an edit in the config applies to the live session immediately
-        log.seed_users([{"name": "anna", "token": "t", "groups": ["c"]}])
+        log.seed_users([{"name": "alice", "token": "t", "groups": ["c"]}])
         self.assertEqual(log.resolve_session(sid)["groups"], ["c"])
 
     def test_subscribers_respect_groups_and_mutes(self):
@@ -177,10 +177,10 @@ class GroupAccessTest(unittest.TestCase):
 class SessionTest(unittest.TestCase):
     def test_session_lifecycle(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}])
+        log.seed_users([{"name": "alice", "token": "t"}])
         uid = log.user_by_token_hash(hash_token("t"))["id"]
         sid = log.create_session(uid, ttl_hours=1)
-        self.assertEqual(log.resolve_session(sid)["name"], "anna")
+        self.assertEqual(log.resolve_session(sid)["name"], "alice")
         log.revoke_session(sid)
         self.assertIsNone(log.resolve_session(sid))
         # revoking all of a user's sessions logs them out everywhere
@@ -190,7 +190,7 @@ class SessionTest(unittest.TestCase):
 
     def test_expired_session_is_invalid(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}])
+        log.seed_users([{"name": "alice", "token": "t"}])
         uid = log.user_by_token_hash(hash_token("t"))["id"]
         sid = log.create_session(uid, ttl_hours=1)
         # age the session beyond expiry directly in the DB
@@ -201,39 +201,39 @@ class SessionTest(unittest.TestCase):
 
     def test_disabled_user_is_logged_out_immediately(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}])
+        log.seed_users([{"name": "alice", "token": "t"}])
         uid = log.user_by_token_hash(hash_token("t"))["id"]
         sid = log.create_session(uid)
-        log.seed_users([])   # anna removed from config -> disabled
+        log.seed_users([])   # alice removed from config -> disabled
         self.assertIsNone(log.resolve_session(sid))
 
 
 class SubsEndpointAckTest(unittest.TestCase):
     def test_default_is_follow_all_and_mutes_opt_out(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}, {"name": "bosse", "token": "u"}])
-        anna = log.user_by_token_hash(hash_token("t"))["id"]
-        bosse = log.user_by_token_hash(hash_token("u"))["id"]
+        log.seed_users([{"name": "alice", "token": "t"}, {"name": "bob", "token": "u"}])
+        alice = log.user_by_token_hash(hash_token("t"))["id"]
+        bob = log.user_by_token_hash(hash_token("u"))["id"]
         # nothing chosen: everyone gets every device, including new ones
-        self.assertEqual(sorted(log.subscribers(DEV_EUI)), sorted([anna, bosse]))
-        self.assertEqual(log.get_muted(anna), [])
-        log.set_muted(anna, [DEV_EUI])
-        self.assertEqual(log.get_muted(anna), [DEV_EUI])
-        self.assertEqual(log.subscribers(DEV_EUI), [bosse])
-        self.assertEqual(sorted(log.subscribers(OTHER_EUI)), sorted([anna, bosse]))
+        self.assertEqual(sorted(log.subscribers(DEV_EUI)), sorted([alice, bob]))
+        self.assertEqual(log.get_muted(alice), [])
+        log.set_muted(alice, [DEV_EUI])
+        self.assertEqual(log.get_muted(alice), [DEV_EUI])
+        self.assertEqual(log.subscribers(DEV_EUI), [bob])
+        self.assertEqual(sorted(log.subscribers(OTHER_EUI)), sorted([alice, bob]))
         # clearing the mutes goes back to following everything
-        log.set_muted(anna, [])
-        self.assertEqual(sorted(log.subscribers(DEV_EUI)), sorted([anna, bosse]))
+        log.set_muted(alice, [])
+        self.assertEqual(sorted(log.subscribers(DEV_EUI)), sorted([alice, bob]))
 
     def test_disabled_users_are_not_subscribers(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}])
+        log.seed_users([{"name": "alice", "token": "t"}])
         log.seed_users([])
         self.assertEqual(log.subscribers(DEV_EUI), [])
 
     def test_endpoint_upsert_and_remove(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}])
+        log.seed_users([{"name": "alice", "token": "t"}])
         uid = log.user_by_token_hash(hash_token("t"))["id"]
         e1 = log.add_endpoint(uid, "https://push.example/aaa", "p", "a", "ua")
         # same endpoint again: refresh keys, same row
@@ -246,15 +246,15 @@ class SubsEndpointAckTest(unittest.TestCase):
 
     def test_push_ack_idempotent_and_owner_checked(self):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "t"}, {"name": "bosse", "token": "u"}])
-        anna = log.user_by_token_hash(hash_token("t"))["id"]
-        bosse = log.user_by_token_hash(hash_token("u"))["id"]
-        ep = log.add_endpoint(anna, "https://push.example/aaa", "p", "a")
-        self.assertTrue(log.log_push_ack(anna, 7, ep))
-        self.assertTrue(log.log_push_ack(anna, 7, ep))
+        log.seed_users([{"name": "alice", "token": "t"}, {"name": "bob", "token": "u"}])
+        alice = log.user_by_token_hash(hash_token("t"))["id"]
+        bob = log.user_by_token_hash(hash_token("u"))["id"]
+        ep = log.add_endpoint(alice, "https://push.example/aaa", "p", "a")
+        self.assertTrue(log.log_push_ack(alice, 7, ep))
+        self.assertTrue(log.log_push_ack(alice, 7, ep))
         self.assertEqual(log._conn.execute("select count(*) from push_ack").fetchone()[0], 1)
-        # bosse cannot ack on anna's endpoint
-        self.assertFalse(log.log_push_ack(bosse, 8, ep))
+        # bob cannot ack on alice's endpoint
+        self.assertFalse(log.log_push_ack(bob, 8, ep))
         self.assertEqual(log._conn.execute("select count(*) from push_ack").fetchone()[0], 1)
 
 

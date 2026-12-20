@@ -8,8 +8,8 @@ from loralarm.config import Config, DeviceConfig
 from loralarm.definitions import builtin_registry
 from loralarm.event import Uplink
 
-DEV_EUI = "ac1f09fffe1003ae"
-OTHER_EUI = "ac1f09fffe12da63"
+DEV_EUI = "ac1f09fffe0000a2"
+OTHER_EUI = "ac1f09fffe0000a1"
 
 T0 = datetime(2026, 11, 9, 15, 33, 14, 527766, tzinfo=timezone.utc)
 

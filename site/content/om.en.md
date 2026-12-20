@@ -20,7 +20,7 @@ A complete set of hardware and software for easily setting up an IoT network wit
 
 - The project started in the winter of 2023–2024.
 - The project is under active development in 2026.
-- In 2024, successful field tests of a new proactive theft-protection system were carried out in a boat club. The system has now entered the production phase.
+- In 2024, successful field tests of a new proactive theft-protection system were carried out in an association. The system has now entered the production phase.
 - The system is built on LoRa devices and one or more shared base units.
 - Communication between the LoRa devices and the base unit takes place by radio.
 - The range is from a few hundred metres to several kilometres depending on conditions – with one or more base units up to about 15 km in favourable conditions.

@@ -20,13 +20,13 @@ HOUSE_ENV: dict[str, dict[str, str]] = {
     # existing instance: legacy flat layout, two ChirpStack applications
     "villa": {**SHARED,
               "LORALARM_CS_APP_LARM": "app-larm", "LORALARM_CS_APP_SUBLARM": "app-sublarm",
-              "LORALARM_WEB_TOKEN_ANNA": "a" * 40, "LORALARM_WEB_TOKEN_BOSSE": "b" * 40},
+              "LORALARM_WEB_TOKEN_ALICE": "a" * 40, "LORALARM_WEB_TOKEN_BOB": "b" * 40},
     # template house: one ChirpStack application, org's own channels
     "stugen": {**SHARED,
                "LORALARM_CS_APP_STUGEN": "app-stugen",
-               "LORALARM_WEB_TOKEN_STUGVARD": "s" * 40,
-               "LORALARM_WEB_TOKEN_MARIT": "m" * 40,
-               "LORALARM_WEB_TOKEN_PELLE": "p" * 40},
+               "LORALARM_WEB_TOKEN_ERIN": "s" * 40,
+               "LORALARM_WEB_TOKEN_CAROL": "m" * 40,
+               "LORALARM_WEB_TOKEN_DAVE": "p" * 40},
     # minimal house: ntfy-only, no PWA users
     "hamn": {**SHARED, "LORALARM_CS_APP_HAMN": "app-hamn"},
 }
@@ -67,13 +67,13 @@ class VillaHouseTest(unittest.TestCase):
     def test_web_users_admin_and_scoped_user(self):
         conf = load("villa")
         self.assertEqual([(u["name"], u["role"]) for u in conf.web_users],
-                         [("anna", "admin"), ("bosse", "user")])
+                         [("alice", "admin"), ("bob", "user")])
 
     def test_custom_profiles_and_button_actions(self):
         conf = load("villa")
         cfg = conf.for_event(self.CO2, "", "CO2-1")
         self.assertEqual((cfg.kind, cfg.params), ("air", {"co2_scale": 2, "co2_max": 1000}))
-        button = conf.for_event("24e124535d243458", "", "Smart Button [Milesight]")
+        button = conf.for_event("24e124000000a3", "", "Smart Button [Milesight]")
         self.assertEqual([(a["value"], a["target"]) for a in button.actions],
                          [("double press", "relay1"), ("long press", "relay1")])
 
@@ -101,7 +101,7 @@ class StugenHouseTest(unittest.TestCase):
     def test_scoped_users_frost_alarm_and_night_door(self):
         conf = load("stugen")
         self.assertEqual([(u["name"], u["role"]) for u in conf.web_users],
-                         [("stugvard", "admin"), ("marit", "user"), ("pelle", "user")])
+                         [("erin", "admin"), ("carol", "user"), ("dave", "user")])
         frost = conf.for_event("ac1f09fffe77aa01", "", "RAK3172-BAT")
         self.assertEqual((frost.temp_alarm_min_c, frost.temp_alarm_hysteresis_c,
                           frost.watchdog_hours), (-2.0, 1.0, 6))

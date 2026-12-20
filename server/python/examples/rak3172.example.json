@@ -41,7 +41,7 @@
     }
   },
   "devices": {
-    "ac1f09fffe12da63": {
+    "ac1f09fffe0000a1": {
       "name": "sensor16",
       "family": "RAK3172-BAT",
       "application_id": "${LORALARM_CS_APP_SUBLARM}",

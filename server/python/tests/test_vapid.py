@@ -172,7 +172,7 @@ class ServedKeyTest(unittest.TestCase):
             vapid_private_key = private
 
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "token-" + "a" * 32}])
+        log.seed_users([{"name": "alice", "token": "token-" + "a" * 32}])
         app = create_app(Engine(make_config(), log, None), log, webpush=Worker(),
                          static_dir=None, cookie_secure=False)
         client = TestClient(app)

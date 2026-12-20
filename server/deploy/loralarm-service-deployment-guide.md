@@ -10,7 +10,7 @@ The same service can instead be installed on a Debian LXC through the scripts ne
 |---|---|---|
 | Code checkout | `/opt/loralarm/loralarm.org` | `loralarm:loralarm` |
 | Virtualenv | `/opt/loralarm/loralarm.org/server/python/.venv` | `loralarm:loralarm` |
-| Device config | `/opt/loralarm/loralarm.org/server/python/devices.json` | `tomas:loralarm` 640 (writable master kept in the admin user's home) |
+| Device config | `/opt/loralarm/loralarm.org/server/python/devices.json` | `loralarm:loralarm` 640 (writable master kept in the admin user's home) |
 | Secrets (env) | `/etc/loralarm.env` | `root:loralarm` 640 |
 | MQTT password | `/etc/loralarm/mqtt.pass` | `loralarm:loralarm` 600 |
 | Event database | `/var/lib/loralarm/loralarm.db` | `loralarm:loralarm` (created by the service, outside the checkout) |

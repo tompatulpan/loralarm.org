@@ -113,7 +113,7 @@
    }
   ],
   "state": {
-   "a84041a5d7598dd0": {
+   "a84041000000d1": {
     "active": [],
     "last_detail": {}
    }
@@ -209,7 +209,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [
      "motion"
     ],
@@ -317,7 +317,7 @@
    }
   ],
   "state": {
-   "a84041a5d7598dd0": {
+   "a84041000000d1": {
     "active": [],
     "last_detail": {}
    }
@@ -351,7 +351,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    }
@@ -387,7 +387,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe12da63": {
+   "ac1f09fffe0000a1": {
     "active": [],
     "last_detail": {}
    }
@@ -439,7 +439,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    }
@@ -495,7 +495,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    }
@@ -545,7 +545,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    }
@@ -595,7 +595,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    }
@@ -736,7 +736,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [
      "battery_low",
      "temp_low"
@@ -816,7 +816,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    }
@@ -859,11 +859,11 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [],
     "last_detail": {}
    },
-   "ac1f09fffe12da63": {
+   "ac1f09fffe0000a1": {
     "active": [],
     "last_detail": {}
    }
@@ -925,7 +925,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [
      "motion"
     ],
@@ -1034,7 +1034,7 @@
    }
   ],
   "state": {
-   "ac1f09fffe1003ae": {
+   "ac1f09fffe0000a2": {
     "active": [
      "stale"
     ],

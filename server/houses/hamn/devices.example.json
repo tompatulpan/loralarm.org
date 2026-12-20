@@ -16,7 +16,7 @@
     "'--web-host', '--web-port', '--static' and VAPID from the unit is legitimate —",
     "the MQTT, alarm and watchdog work is identical (multi-instance plan §4).",
     "",
-    "pumpgrop in the well; brygga under the gangway; servicebod watches frost",
+    "three devices: pumpgrop, brygga and servicebod (frost watch)",
     "(alarm at or below +1 C so the hut stays frost-free). Its settings rows are",
     "deliberately omitted: this instance never pushes downlink settings either.",
     "SECRETS: ${ENV} placeholders only; values live in hamn.env on the host."

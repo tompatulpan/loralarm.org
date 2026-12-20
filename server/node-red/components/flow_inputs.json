@@ -12,7 +12,7 @@
         "type": "comment",
         "z": "73fec5176ff2b148",
         "name": "CHIRPSTACK SETTINGS - IMPORTANT: Read this!",
-        "info": "=== WHERE TO EDIT CHIRPSTACK CONFIG ===\n\nThe global-config node is NOT visible on this canvas!\nIt does not matter how much you scroll - you will not find it here.\n\nHOW TO FIND IT:\n  1. Menu (\u2630, top right corner of Node-RED)\n  2. Click 'Configuration Nodes'\n  3. Double-click 'global-config' (id: dcd6abce8967b75f)\n  4. Edit LORALARM_CS_API and LORALARM_CS_API_TOKEN\n  5. Click 'Deploy'\n\nWHAT TO SET:\n  LORALARM_CS_API       = 192.168.2.26:8080 (your ChirpStack server, NOT localhost!)\n  LORALARM_CS_API_TOKEN = your JWT API token from ChirpStack (API Keys page)\n\nWARNING:\n  Every flow import (sensor flows etc.) OVERWRITES these values!\n  After ANY flow import, re-check:\n  Menu -> Configuration Nodes -> global-config\n\nDownlink fails with 'Enqueue error' if these are wrong.\nClick 'Test ChirpStack' button below to verify after editing.",
+        "info": "=== WHERE TO EDIT CHIRPSTACK CONFIG ===\n\nThe global-config node is NOT visible on this canvas!\nIt does not matter how much you scroll - you will not find it here.\n\nHOW TO FIND IT:\n  1. Menu (\u2630, top right corner of Node-RED)\n  2. Click 'Configuration Nodes'\n  3. Double-click 'global-config' (id: dcd6abce8967b75f)\n  4. Edit LORALARM_CS_API and LORALARM_CS_API_TOKEN\n  5. Click 'Deploy'\n\nWHAT TO SET:\n  LORALARM_CS_API       = 192.0.2.26:8080 (your ChirpStack server, NOT localhost!)\n  LORALARM_CS_API_TOKEN = your JWT API token from ChirpStack (API Keys page)\n\nWARNING:\n  Every flow import (sensor flows etc.) OVERWRITES these values!\n  After ANY flow import, re-check:\n  Menu -> Configuration Nodes -> global-config\n\nDownlink fails with 'Enqueue error' if these are wrong.\nClick 'Test ChirpStack' button below to verify after editing.",
         "x": 230,
         "y": 40,
         "wires": []
@@ -675,7 +675,7 @@
             },
             {
                 "name": "LORALARM_CS_BROKER",
-                "value": "192.168.2.26",
+                "value": "192.0.2.26",
                 "type": "str"
             },
             {

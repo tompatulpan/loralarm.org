@@ -12,8 +12,8 @@
     "comma-separated LORALARM_UP_TOPIC naming both; a NEW house should avoid the split —",
     "one application per house keeps everything simpler.",
     "",
-    "GROUPS hus/garage subdivide this house IN THE PWA: role user bosse sees garage devices",
-    "as well, a user without the group would not; anna (admin) sees every device of THIS",
+    "GROUPS hus/garage subdivide this house IN THE PWA: role user bob sees garage devices",
+    "as well, a user without the group would not; alice (admin) sees every device of THIS",
     "house. Groups are never a boundary between houses — instances are.",
     "",
     "TYPE EXAMPLES: the two custom profiles (CO2 meter co2-hall, relay1) are declared here",
@@ -51,8 +51,8 @@
     }
   },
   "web_users": [
-    {"name": "anna", "token": "${LORALARM_WEB_TOKEN_ANNA}", "role": "admin"},
-    {"name": "bosse", "token": "${LORALARM_WEB_TOKEN_BOSSE}", "role": "user", "groups": ["hus", "garage"]}
+    {"name": "alice", "token": "${LORALARM_WEB_TOKEN_ALICE}", "role": "admin"},
+    {"name": "bob", "token": "${LORALARM_WEB_TOKEN_BOB}", "role": "user", "groups": ["hus", "garage"]}
   ],
   "defaults": {
     "kind": "sensor",
@@ -192,7 +192,7 @@
       "ntfy_topic": "co2-hall",
       "params": {"co2_max": 1000}
     },
-    "24e124535d243458": {
+    "24e124000000a3": {
       "name": "Button 1",
       "family": "Smart Button [Milesight]",
       "group": "hus",

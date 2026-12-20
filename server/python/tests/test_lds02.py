@@ -16,7 +16,7 @@ from .test_engine import RecordingNotifier
 
 get_profile = REG.get_profile
 
-LDS02_EUI = "a84041a5d7598dd0"
+LDS02_EUI = "a84041000000d1"
 PROFILE = "Dragino Switch LDS02"
 
 # decoded objects from captured Door1 events (open at 20:42:02, closed at 20:42:06)

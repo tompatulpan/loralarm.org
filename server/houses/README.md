@@ -66,8 +66,8 @@ villa's legacy flat env file (`/etc/loralarm/loralarm.env`) works the same way.
 | Bundle | Archetype | Shows |
 |---|---|---|
 | `villa/` | existing instance, family house (legacy parallel path) | two ChirpStack applications sharing one instance (`LORALARM_UP_TOPIC` list), groups (`hus`/`garage`), PWA users with roles, custom device *profiles* (CO₂ meter, relay), button actions that drive a relay, per-device ntfy topics |
-| `stugen/` | new template house, small organisation (stugförening) | everything the template unit creates: one application, own defaults with the org's Swedish notification texts, admin + two scoped PWA users, alarm window on a shed door |
-| `hamn/` | minimal house, device-only association (båtklubb) | three devices, no `web_users`, no groups, ntfy only — an instance does not need the PWA to be useful (drop `--web` from the unit for such a house) |
+| `stugen/` | new template house, small organisation (association) | everything the template unit creates: one application, own defaults with the org's Swedish notification texts, admin + two scoped PWA users, alarm window on a shed door |
+| `hamn/` | minimal house, device-only association (club) | three devices, no `web_users`, no groups, ntfy only — an instance does not need the PWA to be useful (drop `--web` from the unit for such a house) |
 
 All three are loaded warning-free by `../python/tests/test_houses.py` with
 dummy env values — the same guarantee `tests/test_examples.py` gives the

@@ -22,7 +22,7 @@ from loralarm.service import Engine
 
 from .common import DEV_EUI, OTHER_EUI, make_cfg, make_config, make_uplink, sensor_obj
 
-GW = "a84041ffff1a2b3c"
+GW = "a84041000000d3"
 GW2 = "a84041ffff1a2b3d"
 
 
@@ -268,8 +268,8 @@ class BlindWatchdogTest(unittest.TestCase):
 class EngineGatewayTest(unittest.TestCase):
     def make_engine(self, gateways=None, *, stale_s=60.0, watchdog_hours=1, **engine_kwargs):
         log = EventLog(None)
-        log.seed_users([{"name": "anna", "token": "admin-token-" + "a" * 32, "role": "admin"},
-                        {"name": "bosse", "token": "user-token-" + "b" * 32, "role": "user"}])
+        log.seed_users([{"name": "alice", "token": "admin-token-" + "a" * 32, "role": "admin"},
+                        {"name": "bob", "token": "user-token-" + "b" * 32, "role": "user"}])
         cfg = make_config(gateways=gateways, defaults={"watchdog_hours": watchdog_hours})
         return Engine(cfg, log, RecordingNotifier(), gateway_stale_s=stale_s,
                       **engine_kwargs), log

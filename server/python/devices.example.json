@@ -77,12 +77,12 @@
     }
   },
   "web_users": [
-    {"name": "anna", "token": "${LORALARM_WEB_TOKEN_ANNA}", "role": "admin"},
-    {"name": "bosse", "token": "${LORALARM_WEB_TOKEN_BOSSE}", "role": "user", "groups": ["villa", "garage"]}
+    {"name": "alice", "token": "${LORALARM_WEB_TOKEN_ALICE}", "role": "admin"},
+    {"name": "bob", "token": "${LORALARM_WEB_TOKEN_BOB}", "role": "user", "groups": ["villa", "garage"]}
   ],
   "gateways": {
-    "a84041ffff1a2b3c": {"name": "Basenhet"},
-    "a84041ffff9e8f10": {"name": "Garage", "stale_s": 3600}
+    "a84041000000d3": {"name": "Basenhet"},
+    "a84041000000d4": {"name": "Garage", "stale_s": 3600}
   },
   "defaults": {
     "kind": "sensor",
@@ -236,7 +236,7 @@
       "ntfy_topic": "co2-hall",
       "params": {"co2_max": 1000}
     },
-    "24e124535d243458": {
+    "24e124000000a3": {
       "name": "Button 1",
       "family": "Smart Button [Milesight]",
       "group": "villa",

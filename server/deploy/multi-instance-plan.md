@@ -59,7 +59,7 @@ partition by application.
 | | ChirpStack organisation + one application, a broker user with an ACL, notification channels (ntfy topics, Pushover users) and their `${ENV}` secrets |
 
 Exception, decided (§9 Q2): the existing house keeps running on the untouched
-`loralarm.service` (OS user `loralarm`, broker user `tomas`, port 8080,
+`loralarm.service` (OS user `loralarm`, broker user `loralarm`, port 8080,
 `/etc/loralarm/devices.json`, `/var/lib/loralarm/loralarm.db`) alongside the
 template instances. Everything in the per-house column applies to *new*
 houses only, until the optional Phase 2 conversion.
@@ -117,7 +117,7 @@ minimal device-only house without `--web`):
  │ loralarm-health.timer (P4) → operator Pushover/ntfy  ·  monitor.env        │
  │                                                                            │
  │ (1) loralarm.service      EXISTING house (villa) — legacy, untouched      │
- │     OS user loralarm · client-id loralarm-service · broker user tomas      │
+ │     OS user loralarm · client-id loralarm-service · broker user loralarm      │
  │     flat files: /etc/loralarm/{devices.json,loralarm.env,mqtt.pass}        │
  │                  /var/lib/loralarm/loralarm.db                             │
  │     up: application/LARM/…,application/SUBLARM/…   (the P2 env line)      │
@@ -130,7 +130,7 @@ minimal device-only house without `--web`):
  │     /var/lib/loralarm/stugen/loralarm.db                                   │
  │     up: application/STUGEN/…  ·  cmd: loralarm/stugen/down/+               │
  │     --web 127.0.0.1:8082 → tunnel stugen.<domain>                           │
- │     alarms → stugföreningens Pushover + ntfy/stugen                        │
+ │     alarms → the organisation's Pushover + ntfy/stugen                        │
  │                                                                            │
  │ (3) loralarm@hamn.service                minimal — NO PWA (--web dropped)   │
  │     OS user loralarm-hamn · client-id loralarm-hamn · user hamn            │
@@ -141,12 +141,12 @@ minimal device-only house without `--web`):
  └───────┬──────────────────────┬─────────────────────┬───────────────────────┘
          │ one MQTT conn each   │                     │        ntfy (all houses)
          ▼                      ▼                     ▼
- ┌───────────────────── LORA BOX (192.168.2.26) ──────────────────────────────┐
- │ Mosquitto: ACL per user — tomas → LARM+SUBLARM · stugen → STUGEN ·         │
+ ┌───────────────────── LORA BOX (192.0.2.26) ──────────────────────────────┐
+ │ Mosquitto: ACL per user — loralarm → LARM+SUBLARM · stugen → STUGEN ·         │
  │            hamn → HAMN  (server/deploy/mosquitto.acl.example)              │
  │ ChirpStack: org "villa" → apps LARM + SUBLARM                              │
- │             org "stugföreningen" → app STUGEN    gateways shared,          │
- │             org "båtklubben" → app HAMN          device profiles per org   │
+ │             org "associationen" → app STUGEN    gateways shared,          │
+ │             org "the club" → app HAMN          device profiles per org   │
  └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -180,19 +180,19 @@ device-only house).
 
  A · UPLINK — stugen's water leak. Identical shape for every house, every alarm kind.
 
-   e8e1e100077cc01 ──LoRa──▶ (2) shared gateway(s) ──▶ (3) org stugföreningen
+   e8e1e100077cc01 ──LoRa──▶ (2) shared gateway(s) ──▶ (3) org associationen
    "vatten-disk", probe wet                          app STUGEN · codec TBWL100
                                                     → frame values as JSON
         (4) publishes application/STUGEN/device/e8e1…/event/up
         ── ACL: user stugen reads only this house's apps──▶ (5) loralarm@stugen
               up-topic match → detector fires water_leak (once)
               renderer: "💧 VATTENLÄCKA i vatten-disk" → dispatcher
-        ──▶ (6) ntfy/stugen + Pushover + webpush ──▶ (7) 📱 marit, pelle, stugvard
-   [villa: the same walk with user tomas, the LARM+SUBLARM app pair and per-device
+        ──▶ (6) ntfy/stugen + Pushover + webpush ──▶ (7) 📱 carol, dave, erin
+   [villa: the same walk with user loralarm, the LARM+SUBLARM app pair and per-device
     ntfy topics stands in for (3)/(4)/(5)/(6) — everything else identical]
 
 
- B · PWA READ — marit opens the status page. No radio. villa: same via :8080 (LAN/tunnel).
+ B · PWA READ — carol opens the status page. No radio. villa: same via :8080 (LAN/tunnel).
 
    📱 ──HTTPS──▶ tunnel stugen.<domain> ──▶ 127.0.0.1:8082 = --web of loralarm@stugen
        cookie + VAPID claims are per hostname (own port, own keypair)
@@ -323,8 +323,8 @@ Decisions embedded here, all revisable at review:
 ### Broker and ChirpStack
 
 One broker user per *new* house, with a Mosquitto ACL per user. (The existing
-instance keeps `tomas` untouched in the parallel path; its uplink scoping is
-the env line from step P2, and `tomas` is re-evaluated only if Phase 2 is ever
+instance keeps `loralarm` untouched in the parallel path; its uplink scoping is
+the env line from step P2, and `loralarm` is re-evaluated only if Phase 2 is ever
 done. Check the preflight findings from P0 before granting the new user
 anything — global `pattern` ACL lines would override the block below.)
 
@@ -377,7 +377,7 @@ Each phase is independently shippable; parity in the ARCHITECTURE.md sense
 
 The existing `loralarm.service` (client-id `loralarm-service`, port 8080,
 `/etc/loralarm/devices.json`, `/var/lib/loralarm/loralarm.db`, broker user
-`tomas`) is **left as it is**: no rename, no data move, no new bind address.
+`loralarm`) is **left as it is**: no rename, no data move, no new bind address.
 Only the new house uses the template layout. Phase 2's conversion of house #1
 becomes optional and later (renumbered below as "Phase 2 — optional").
 Collisions checked: client-ids differ, `loralarm/down/+` does not match
@@ -389,7 +389,7 @@ registered in ChirpStack **last**:
 
 | Step | Do | Exit check |
 |---|---|---|
-| P0 Preflight (read-only) | Pick the slug. Note the ChirpStack application ids of `LARM`/`SUBLARM` (existing) and the new one. Read the Mosquitto config on the lora box: is an `acl_file` in use, does it contain global `pattern` lines (those would also grant the new user everything), what may `tomas` do (other clients may share it, so do not restrict it). Free web port. RSS of the running instance. | Written down; no changes made |
+| P0 Preflight (read-only) | Pick the slug. Note the ChirpStack application ids of `LARM`/`SUBLARM` (existing) and the new one. Read the Mosquitto config on the lora box: is an `acl_file` in use, does it contain global `pattern` lines (those would also grant the new user everything), what may `loralarm` do (other clients may share it, so do not restrict it). Free web port. RSS of the running instance. | Written down; no changes made |
 | P1 Code (Phase 1) | `--up-topic` / `LORALARM_UP_TOPIC`, comma-separated list allowed, empty rejected, unset = today's behaviour; tests | Test suite green; default path byte-identical |
 | P2 Isolate the existing instance | Deploy P1 code; set `LORALARM_UP_TOPIC=application/<LARM>/device/+/event/up,application/<SUBLARM>/device/+/event/up` in `/etc/loralarm/loralarm.env`; restart `loralarm` once (low-activity window, same as any restart) | Journal "subscribed to …" shows both topics; every existing device still uplinks (all fPorts); nothing else changed |
 | P3 Broker | Create broker user `<house>` and its ACL (read its application's `event/#`, write its `command/down`, readwrite `loralarm/<house>/down/#`); if the ACL layout allows, also add a deny-by-default for it | `mosquitto_sub -u <house>` receives only its own application; cannot read `LARM`/`SUBLARM` |
@@ -432,7 +432,7 @@ house's env/unit until house #2 forces it):
 | Web bind | `0.0.0.0:8080` → `127.0.0.1:<port>` | LAN clients using `http://<lxc>:8080` stop working; tunnel hostname must point at the new port |
 | MQTT client-id | `loralarm-service` → `loralarm-villa` | New persistent session: uplinks during the cutover are not queued; the **old session stays on Mosquitto and queues every uplink** until `max_queued_messages` — remove it (connect once as `loralarm-service` with clean session, or restart the broker with the session cleared) |
 | Downlink topic | `loralarm/down/+` → `loralarm/villa/down/+` | Any external publisher on the old topic must be updated |
-| Broker user | `tomas` → `villa` | ACL must exist before the switch |
+| Broker user | `loralarm` → `villa` | ACL must exist before the switch |
 
 Keep house #1's **tunnel hostname and VAPID keypair** unchanged: web-push
 subscriptions are bound to the application server key, and changing either
@@ -559,7 +559,7 @@ Original questions, kept for context:
 
 1. **Broker users**: one per house (plan's assumption) — or keep one shared
    service user and rely on topics only? Plan says per house; the current
-   `tomas` user should disappear from the unit either way.
+   `loralarm` user should disappear from the unit either way.
 2. **House #1 renaming**: keep today's instance named after the house
    (`loralarm@villa`) as assumed here, or leave the existing single house on
    `loralarm.service` until #2 forces the conversion? Plan assumes rename in

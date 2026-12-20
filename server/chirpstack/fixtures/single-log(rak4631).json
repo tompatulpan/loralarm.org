@@ -9,7 +9,7 @@
         "deviceProfileId": "b67807c1-166d-42da-9660-222c9b74caa3",
         "deviceProfileName": "RAK4631",
         "deviceName": "sensor3",
-        "devEui": "ac1f09fffe1003ae",
+        "devEui": "ac1f09fffe0000a2",
         "deviceClassEnabled": "CLASS_A",
         "tags": {}
     },
@@ -39,7 +39,7 @@
     },
     "rxInfo": [
         {
-            "gatewayId": "60c5a8fffe76149c",
+            "gatewayId": "60c5a8fffe0000b2",
             "uplinkId": 26853,
             "nsTime": "2026-11-09T15:32:54.986608272+00:00",
             "rssi": -40,
@@ -47,14 +47,14 @@
             "channel": 1,
             "rfChain": 1,
             "location": {
-                "latitude": 59.283356024213454,
-                "longitude": 17.796732165346832
+                "latitude": 0.0,
+                "longitude": 0.0
             },
             "context": "m2odWw==",
             "crcStatus": "CRC_OK"
         },
         {
-            "gatewayId": "ac1f09fffe14411b",
+            "gatewayId": "ac1f09fffe0000b1",
             "uplinkId": 1449391271,
             "nsTime": "2026-11-09T15:32:54.986145077+00:00",
             "rssi": -32,

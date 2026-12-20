@@ -48,11 +48,11 @@ The door-open alarm rule itself is built into the family. So the first door need
 
 ```json
 "devices": {
-  "a84041a5d7598dd0": {
+  "a84041000000d1": {
     "name": "Door1",
     "family": "Dragino Switch LDS02"
   },
-  "a84041e3d189503d": {
+  "a84041000000d2": {
     "name": "Door2",
     "family": "Dragino Switch LDS02",
     "watchdog_hours": 2,

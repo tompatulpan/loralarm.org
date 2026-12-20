@@ -168,7 +168,7 @@ Only notify inside a daily time window, per device (or per type / for all in
 ```json
 "defaults": {"timezone": "Europe/Stockholm"},
 "devices": {
-  "a84041e3d189503d": {"name": "Door2", "family": "Dragino Switch LDS02",
+  "a84041000000d2": {"name": "Door2", "family": "Dragino Switch LDS02",
                        "alarm_window": "21:00-09:00"}
 }
 ```
@@ -230,7 +230,7 @@ Add it (see Door1/Door2 in `devices.example.json`), or put `ntfy_topic` /
 `pushover_user` / `pushover_token` in `"defaults"` to cover every device:
 
 ```json
-"a84041a5d7598dd0": {"name": "Door1", "family": "Dragino Switch LDS02",
+"a84041000000d1": {"name": "Door1", "family": "Dragino Switch LDS02",
                      "ntfy_topic": "door1", "watchdog_hours": 2,
                      "pushover_user": "${LORALARM_PUSHOVER_USER}",
                      "pushover_token": "${LORALARM_PUSHOVER_TOKEN}"}
@@ -391,7 +391,7 @@ to `/opt/.../server/python/devices.json` are lost on the next deploy:
 nano ~/devices.json
 python3 -m json.tool ~/devices.json > /dev/null && echo valid
 cp ~/devices.json ~/devices.json.$(date +%F).bak
-install -o tomas -g loralarm -m 640 ~/devices.json /opt/loralarm/loralarm.org/server/python/devices.json
+install -o loralarm -g loralarm -m 640 ~/devices.json /opt/loralarm/loralarm.org/server/python/devices.json
 sudo systemctl restart loralarm
 ```
 
@@ -423,12 +423,12 @@ admin in `devices.json`; the file is hot-reloaded, no restart:
 
 ```json
 "web_users": [
-  {"name": "anna",  "token": "${LORALARM_TOKEN_ANNA}",  "role": "admin"},
-  {"name": "bosse", "token": "${LORALARM_TOKEN_BOSSE}", "groups": ["kund-a"]}
+  {"name": "alice",  "token": "${LORALARM_TOKEN_ALICE}",  "role": "admin"},
+  {"name": "bob", "token": "${LORALARM_TOKEN_BOB}", "groups": ["kund-a"]}
 ],
 "devices": {
-  "ac1f09fffe1003ae": {"name": "sensor3",  "group": "kund-a"},
-  "ac1f09fffe12da63": {"name": "sensor16", "group": "kund-b"},
+  "ac1f09fffe0000a2": {"name": "sensor3",  "group": "kund-a"},
+  "ac1f09fffe0000a1": {"name": "sensor16", "group": "kund-b"},
   "a84041a5d759d001": {"name": "Door1"}
 }
 ```
@@ -477,8 +477,8 @@ own (`loralarm/gateways.py`):
 
 ```json
 "gateways": {
-  "a84041ffff1a2b3c": {"name": "Basenhet"},
-  "a84041ffff9e8f10": {"name": "Garage", "stale_s": 3600}
+  "a84041000000d3": {"name": "Basenhet"},
+  "a84041000000d4": {"name": "Garage", "stale_s": 3600}
 }
 ```
 
@@ -692,7 +692,7 @@ until the device's next uplink, so sleeping Class A devices are fine):
 
 ```json
 "devices": {
-  "ac1f09fffe1003ae": {
+  "ac1f09fffe0000a2": {
     "name": "sensor3",
     "threshold": 8,
     "frequency": 10,
@@ -748,7 +748,7 @@ Both log one `kind="downlink"` row per frame to the events table:
     --dev sensor16 --set frequency=50 --set threshold=16 [--confirmed] [--dry-run]
 # raw frame:
 .venv/bin/python3 -m loralarm.downlink --mqtt <lora-box> --config devices.json \
-    --dev ac1f09fffe12da63 --raw --fport 6 --value 002
+    --dev ac1f09fffe0000a1 --raw --fport 6 --value 002
 
 # live service: subscribes loralarm/down/<devEui-or-name> (--dl-topic),
 # payload {"threshold":16,"frequency":50} or {"port":6,"value":"002"}:

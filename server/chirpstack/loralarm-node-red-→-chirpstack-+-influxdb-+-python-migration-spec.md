@@ -85,7 +85,7 @@ Per uplink:
 ## 3. Verified facts (2026-11-09)
 
 - ChirpStack v4 InfluxDB integration confirmed working path; naming rules verified
-  against live data (sensor16, devEUI `ac1f09fffe12da63`, application `Larm`,
+  against live data (sensor16, devEUI `ac1f09fffe0000a1`, application `Larm`,
   profile `RAK3172`).
 - Cayenne decode verified live: uplink on **fPort 2**, decoded `object`:
 

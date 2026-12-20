@@ -8841,7 +8841,7 @@
     "env": [
       { "name": "LORALARM_LOG_ALARMS", "value": "/var/log/loralarm/log_alarms.csv", "type": "str" },
       { "name": "LORALARM_LOG_TX", "value": "/var/log/loralarm/log_tx.csv", "type": "str" },
-      { "name": "LORALARM_CS_BROKER", "value": "192.168.2.26", "type": "str" },
+      { "name": "LORALARM_CS_BROKER", "value": "192.0.2.26", "type": "str" },
       { "name": "LORALARM_CS_API", "value": "localhost:8080", "type": "str" },
       { "name": "LORALARM_TTN_BROKER", "value": "eu1.cloud.thethings.network", "type": "str" },
       { "name": "LORALARM_TTN_APP", "value": "larm-test@ttn", "type": "str" },

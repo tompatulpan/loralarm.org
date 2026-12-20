@@ -13,11 +13,11 @@ EnvironmentFile=/etc/loralarm/loralarm.env
 # Absolute --db: the default is ./loralarm.db and must never land in the code
 # directory (rsync --delete would remove it on the next code sync).
 ExecStart=/opt/loralarm/.venv/bin/python3 -m loralarm \
-    --mqtt 192.168.2.26 \
+    --mqtt 192.0.2.26 \
     --config /etc/loralarm/devices.json \
     --pass-file /etc/loralarm/mqtt.pass \
     --db /var/lib/loralarm/loralarm.db \
-    --ntfy-url http://192.168.2.26:8075 \
+    --ntfy-url http://192.0.2.26:8075 \
     --web --web-host 0.0.0.0 --web-port 8080 \
     --static /opt/loralarm/web \
     --web-insecure-cookie

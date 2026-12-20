@@ -102,7 +102,7 @@ Mer om [öppen källkod](https://sv.wikipedia.org/wiki/%C3%96ppen_k%C3%A4llkod) 
 
 - Projektet startade vintern 2023–2024.
 - Projektet är under aktiv utveckling 2026.
-- Under 2024 genomfördes framgångsrika fälttester av ett nytt proaktivt stöldskyddssystem i en båtklubb. Systemet har nu gått in i produktionsfasen.
+- Under 2024 genomfördes framgångsrika fälttester av ett nytt proaktivt stöldskyddssystem i en förening. Systemet har nu gått in i produktionsfasen.
 - Systemet bygger på LoRa-enheter samt en eller flera gemensamma basenheter.
 - Överföringen mellan LoRa-enheter och basenheten sker med radio.
 - Räckvidden är från några hundra meter till flera kilometer beroende på förhållanden.

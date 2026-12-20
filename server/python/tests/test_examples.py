@@ -21,7 +21,7 @@ from .test_ws101 import BTN_EUI, PROFILE as WS101_PROFILE, press
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 ENV = {"LORALARM_PUSHOVER_USER": "u", "LORALARM_PUSHOVER_TOKEN": "t",
        "LORALARM_CS_APP_LARM": "app-larm", "LORALARM_CS_APP_SUBLARM": "app-sublarm",
-       "LORALARM_WEB_TOKEN_ANNA": "a" * 40, "LORALARM_WEB_TOKEN_BOSSE": "b" * 40}
+       "LORALARM_WEB_TOKEN_ALICE": "a" * 40, "LORALARM_WEB_TOKEN_BOB": "b" * 40}
 
 
 def load(name: str) -> Config:
@@ -41,7 +41,7 @@ class ExamplesLoadTest(unittest.TestCase):
 class Rak3172ExampleTest(unittest.TestCase):
     def test_resolved_config_and_settings(self):
         conf = load("rak3172.example.json")
-        cfg = conf.for_event("ac1f09fffe12da63", "", "RAK3172-BAT")
+        cfg = conf.for_event("ac1f09fffe0000a1", "", "RAK3172-BAT")
         self.assertEqual((cfg.name, cfg.application_id, cfg.pushover_user),
                          ("sensor16", "app-sublarm", "u"))
         self.assertEqual((cfg.tk_correction_c, cfg.temp_alarm_min_c, cfg.circuit_mode),
@@ -53,7 +53,7 @@ class Rak3172ExampleTest(unittest.TestCase):
     def test_frost_alarm_uses_the_uncorrected_temperature(self):
         notifier = RecordingNotifier()
         engine = Engine(load("rak3172.example.json"), notifier=notifier)
-        engine.on_uplink(make_uplink(dev_eui="ac1f09fffe12da63", device_name="sensor16",
+        engine.on_uplink(make_uplink(dev_eui="ac1f09fffe0000a1", device_name="sensor16",
                                      profile="RAK3172-BAT", obj=sensor_obj(temperature=1.5)))
         self.assertEqual([(c[1], c[2]) for c in notifier.calls], [("temp_low", True)])
 
@@ -61,7 +61,7 @@ class Rak3172ExampleTest(unittest.TestCase):
 class Rak4631ExampleTest(unittest.TestCase):
     def test_resolved_config_and_settings(self):
         conf = load("rak4631.example.json")
-        cfg = conf.for_event("ac1f09fffe1003ae", "", "RAK4631")
+        cfg = conf.for_event("ac1f09fffe0000a2", "", "RAK4631")
         self.assertEqual((cfg.application_id, cfg.tk_correction_c, cfg.circuit_mode,
                           cfg.motion_min_detections), ("app-larm", 8.0, "event", 3))
         # 8 / 10 Hz / 1 -> RAK4631 register *code* 47 on fPort 6
@@ -81,7 +81,7 @@ class Rak4631ExampleTest(unittest.TestCase):
 
 
 class Lds02ExampleTest(unittest.TestCase):
-    EUI = "a84041a5d7598dd0"
+    EUI = "a84041000000d1"
 
     def test_resolved_config_has_no_settings_to_push(self):
         conf = load("dragino_lds02.example.json")
@@ -108,7 +108,7 @@ class SharedFamilySettingsTest(unittest.TestCase):
 
     def test_rak3172_second_device_inherits_and_overrides(self):
         conf = load("rak3172.example.json")
-        first, first_frames = self.frames(conf, "ac1f09fffe12da63", "RAK3172-BAT")
+        first, first_frames = self.frames(conf, "ac1f09fffe0000a1", "RAK3172-BAT")
         second, second_frames = self.frames(conf, "ac1f09fffe12da64", "RAK3172-BAT")
         self.assertEqual((first.name, second.name), ("sensor16", "sensor17"))
         self.assertEqual((first.temp_alarm_min_c, second.temp_alarm_min_c), (2.0, 5.0))
@@ -119,7 +119,7 @@ class SharedFamilySettingsTest(unittest.TestCase):
 
     def test_rak4631_second_device_inherits_and_overrides(self):
         conf = load("rak4631.example.json")
-        first, first_frames = self.frames(conf, "ac1f09fffe1003ae", "RAK4631")
+        first, first_frames = self.frames(conf, "ac1f09fffe0000a2", "RAK4631")
         second, second_frames = self.frames(conf, "ac1f09fffe1003af", "RAK4631")
         self.assertEqual((first.name, second.name), ("sensor3", "sensor4"))
         self.assertEqual((first.temp_alarm_min_c, second.temp_alarm_min_c), (2.0, -18.0))
@@ -130,8 +130,8 @@ class SharedFamilySettingsTest(unittest.TestCase):
 
     def test_lds02_second_device_overrides_watchdog_and_has_a_night_window(self):
         conf = load("dragino_lds02.example.json")
-        first, _ = self.frames(conf, "a84041a5d7598dd0", "Dragino Switch LDS02")
-        second, second_frames = self.frames(conf, "a84041e3d189503d", "Dragino Switch LDS02")
+        first, _ = self.frames(conf, "a84041000000d1", "Dragino Switch LDS02")
+        second, second_frames = self.frames(conf, "a84041000000d2", "Dragino Switch LDS02")
         self.assertEqual((first.name, second.name), ("Door1", "Door2"))
         self.assertEqual((first.watchdog_hours, second.watchdog_hours), (12, 2))
         self.assertEqual((first.alarm_window, second.alarm_window), ("", "21:00-09:00"))
@@ -144,10 +144,10 @@ class SharedFamilySettingsTest(unittest.TestCase):
         # 16:33 local: Door2 (window 21:00-09:00) stays quiet, Door1 (no window) alarms
         notifier = RecordingNotifier()
         engine = Engine(load("dragino_lds02.example.json"), notifier=notifier)
-        for eui, name in (("a84041e3d189503d", "Door2"), ("a84041a5d7598dd0", "Door1")):
+        for eui, name in (("a84041000000d2", "Door2"), ("a84041000000d1", "Door1")):
             for obj, seconds in ((CLOSED, 0), (OPEN, 60)):
                 engine.on_uplink(replace(lds02(obj, seconds), dev_eui=eui, device_name=name))
-        self.assertEqual([(c[0], c[1]) for c in notifier.calls], [("a84041a5d7598dd0", "door")])
+        self.assertEqual([(c[0], c[1]) for c in notifier.calls], [("a84041000000d1", "door")])
 
 
 class Tbwl100ExampleTest(unittest.TestCase):
@@ -239,7 +239,7 @@ class FullTemplateTest(unittest.TestCase):
         engine = Engine(conf, notifier=notifier, downlink_sender=FakeSender(), dl_topic="x/+")
 
         def press(status):
-            return make_uplink(dev_eui="24e124535d243458", device_name="Button 1",
+            return make_uplink(dev_eui="24e124000000a3", device_name="Button 1",
                                profile="Smart Button [Milesight]", f_port=85,
                                obj={"button_event": {"status": status}})
 

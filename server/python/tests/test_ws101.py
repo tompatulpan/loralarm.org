@@ -21,7 +21,7 @@ get_profile = REG.get_profile
 
 LOG_DIR = Path(__file__).resolve().parent.parent.parent / "chirpstack" / "fixtures"
 LOGS = {"double": "double press", "long": "long press", "short": "short press"}
-BTN_EUI = "24e124535d243458"
+BTN_EUI = "24e124000000a3"
 PROFILE = "Smart Button [Milesight]"
 
 

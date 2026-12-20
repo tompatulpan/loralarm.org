@@ -58,7 +58,7 @@ EUI_BTN = "0aa0b0c0d0e0f070"                        # knapp.pannrum (pulse at bo
 GW_LOST = "0aa0b0c0d0e0fa10"                        # Basenhet (tappad): admin-banner
 GW_OK = "0aa0b0c0d0e0fa20"                          # Basenhet garage: hörs hela tiden
 
-ADMIN = {"name": "tomas", "token": "dev", "role": "admin"}
+ADMIN = {"name": "loralarm", "token": "dev", "role": "admin"}
 USER2 = {"name": "gäst", "token": "gast", "role": "user"}
 
 

@@ -151,7 +151,7 @@ other (see 5.1), no special case in the tracker.
   "version": 2,
   "channels": {
     "ops-ntfy":    {"type": "ntfy",     "topic": "loralarm-ops"},
-    "tomas-push":  {"type": "pushover", "user": "${PUSHOVER_USER}", "token": "${PUSHOVER_TOKEN}"},
+    "loralarm-push":  {"type": "pushover", "user": "${PUSHOVER_USER}", "token": "${PUSHOVER_TOKEN}"},
     "night-push":  {"type": "pushover", "user": "${PUSHOVER_USER2}", "token": "${PUSHOVER_TOKEN}"}
   },
   "defaults": {
@@ -159,15 +159,15 @@ other (see 5.1), no special case in the tracker.
     "notify": [{"to": "ops-ntfy"}]
   },
   "groups": {
-    "coldrooms": {"params": {"temp_alarm_min_c": 4}, "notify": [{"to": "tomas-push"}]}
+    "coldrooms": {"params": {"temp_alarm_min_c": 4}, "notify": [{"to": "loralarm-push"}]}
   },
   "devices": {
-    "ac1f09fffe1003ae": {
+    "ac1f09fffe0000a2": {
       "name": "sensor3", "type": "rak4631", "groups": ["coldrooms"],
       "params": {"motion_min_detections": 3},
       "notify": [
         {"to": "ops-ntfy", "topic": "sensor3"},
-        {"to": "tomas-push"},
+        {"to": "loralarm-push"},
         {"to": "night-push", "hours": "21:00-09:00", "kinds": ["motion", "circuit"]}
       ],
       "settings": {"threshold": 8, "frequency": "hz:10", "duration": 1}
@@ -478,9 +478,9 @@ phase 3 later turns it into a route filter without changing the behaviour.
 ```json
 "defaults": {"timezone": "Europe/Stockholm"},
 "devices": {
-  "a84041e3d189503d": {"name": "Door2", "family": "Dragino Switch LDS02",
+  "a84041000000d2": {"name": "Door2", "family": "Dragino Switch LDS02",
                        "alarm_window": "21:00-09:00"},
-  "ac1f09fffe1003ae": {"name": "sensor3", "family": "RAK4631",
+  "ac1f09fffe0000a2": {"name": "sensor3", "family": "RAK4631",
                        "alarm_window": "09:00-21:00",
                        "alarm_window_kinds": ["motion"]}
 }

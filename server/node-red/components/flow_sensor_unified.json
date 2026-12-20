@@ -8819,7 +8819,7 @@
       },
       {
         "name": "LORALARM_CS_BROKER",
-        "value": "192.168.2.26",
+        "value": "192.0.2.26",
         "type": "str"
       },
       {

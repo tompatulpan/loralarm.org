@@ -66,7 +66,7 @@ frames an entry would push.
 A minimal entry is just a name and a family; the type's defaults fill the rest:
 
 ```json
-"a84041a5d7598dd0": {"name": "Door1", "family": "Dragino Switch LDS02", "ntfy_topic": "door1"}
+"a84041000000d1": {"name": "Door1", "family": "Dragino Switch LDS02", "ntfy_topic": "door1"}
 ```
 
 Add keys only where this device should differ from its type. To change

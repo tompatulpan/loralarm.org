@@ -19,8 +19,8 @@
     "text tone once. Only built-in device types are used — a house needs no custom profiles",
     "unless it really has new hardware.",
     "",
-    "GROUPS stuga/forradet subdivide the house in the PWA: pelle keeps an eye on the shed,",
-    "marit only the cabin; stugvard (admin) sees all of THIS house.",
+    "GROUPS stuga/forradet subdivide the house in the PWA: dave keeps an eye on the shed,",
+    "carol only the cabin; erin (admin) sees all of THIS house.",
     "",
     "SECRETS: ${ENV} placeholders only; values live in stugen.env on the host, never here.",
     "frostvakt alarms at or below -2 C with 1 C hysteresis (drain the pipes before winter).",
@@ -28,9 +28,9 @@
     "  a burglary at noon is silent on ntfy/Pushover but still logged and visible in the PWA."
   ],
   "web_users": [
-    {"name": "stugvard", "token": "${LORALARM_WEB_TOKEN_STUGVARD}", "role": "admin"},
-    {"name": "marit", "token": "${LORALARM_WEB_TOKEN_MARIT}", "role": "user", "groups": ["stuga"]},
-    {"name": "pelle", "token": "${LORALARM_WEB_TOKEN_PELLE}", "role": "user", "groups": ["stuga", "forradet"]}
+    {"name": "erin", "token": "${LORALARM_WEB_TOKEN_ERIN}", "role": "admin"},
+    {"name": "carol", "token": "${LORALARM_WEB_TOKEN_CAROL}", "role": "user", "groups": ["stuga"]},
+    {"name": "dave", "token": "${LORALARM_WEB_TOKEN_DAVE}", "role": "user", "groups": ["stuga", "forradet"]}
   ],
   "defaults": {
     "kind": "sensor",

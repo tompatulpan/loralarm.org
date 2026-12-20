@@ -24,7 +24,7 @@ def add_endpoint(log: EventLog, user_id: int, endpoint: str, eid: int | None = N
 class WebPushWorkerTest(unittest.TestCase):
     def setUp(self):
         self.log = EventLog(None)
-        self.log.seed_users([{"name": "anna", "token": "t"}])   # id 1, follows all
+        self.log.seed_users([{"name": "alice", "token": "t"}])   # id 1, follows all
         self.cfg = make_cfg()
 
     def make_worker(self, send_fn, **kw):
@@ -68,7 +68,7 @@ class WebPushWorkerTest(unittest.TestCase):
 
     def test_test_push_goes_to_the_calling_users_own_endpoints_only(self):
         e1 = add_endpoint(self.log, 1, "https://push.example/aaa")
-        self.log.seed_users([{"name": "bosse", "token": "t2"}])
+        self.log.seed_users([{"name": "bob", "token": "t2"}])
         add_endpoint(self.log, 2, "https://push.example/bbb")
         sent = []
 
@@ -92,8 +92,8 @@ class WebPushWorkerTest(unittest.TestCase):
         """A lost gateway (gateways.py) concerns the installation, not the
         sensors: it is pushed to the admins only, even though the device's
         group members are otherwise the recipients."""
-        self.log.seed_users([{"name": "anna", "token": "t1", "role": "admin"},
-                             {"name": "bosse", "token": "t2", "role": "user"}])
+        self.log.seed_users([{"name": "alice", "token": "t1", "role": "admin"},
+                             {"name": "bob", "token": "t2", "role": "user"}])
         admin = add_endpoint(self.log, 1, "https://push.example/admin")
         add_endpoint(self.log, 2, "https://push.example/user")
         sent = []
@@ -197,18 +197,18 @@ class WebPushWorkerTest(unittest.TestCase):
         self.assertEqual(log2._conn.execute("select count(*) from webpush_log").fetchone()[0], 0)
 
     def test_grouped_device_is_pushed_only_to_members_and_admins(self):
-        self.log.seed_users([{"name": "anna", "token": "t", "groups": ["kund-a"]},
-                             {"name": "bosse", "token": "u"},
+        self.log.seed_users([{"name": "alice", "token": "t", "groups": ["kund-a"]},
+                             {"name": "bob", "token": "u"},
                              {"name": "chef", "token": "v", "role": "admin"}])
         ids = {n: self.log._conn.execute("select id from users where name=?", (n,)).fetchone()[0]
-               for n in ("anna", "bosse", "chef")}
-        for i, n in enumerate(("anna", "bosse", "chef")):
+               for n in ("alice", "bob", "chef")}
+        for i, n in enumerate(("alice", "bob", "chef")):
             add_endpoint(self.log, ids[n], f"https://push.example/{n}")
         seen = []
         w = self.make_worker(lambda si, p, u, t, to: seen.append(si["endpoint"]) or 201)
         w.fan_out(make_cfg(group="kund-a"), "motion", True, "t", "m", 1)
         self.drain(w)
-        self.assertEqual(sorted(e.rsplit("/", 1)[1] for e in seen), ["anna", "chef"])
+        self.assertEqual(sorted(e.rsplit("/", 1)[1] for e in seen), ["alice", "chef"])
 
     def test_muted_device_is_not_pushed_to_that_user(self):
         add_endpoint(self.log, 1, "https://push.example/aaa")
@@ -222,7 +222,7 @@ class WebPushWorkerTest(unittest.TestCase):
     def test_followers_without_any_endpoint_are_logged_not_silent(self):
         """Followers exist but none has a subscribed browser: the skip must be
         visible in the journal — a silent one reads as 'push is broken'."""
-        self.log.seed_users([{"name": "bosse", "token": "u2"}])   # 2 followers, 0 endpoints
+        self.log.seed_users([{"name": "bob", "token": "u2"}])   # 2 followers, 0 endpoints
         sent = []
         w = self.make_worker(lambda si, p, u, t, to: sent.append(si) or 201)
         with self.assertLogs("loralarm.webpush", level="INFO") as cm:
@@ -251,7 +251,7 @@ class WorkerResilienceTest(unittest.TestCase):
 
     def setUp(self):
         self.log = EventLog(None)
-        self.log.seed_users([{"name": "anna", "token": "t"}])   # id 1, follows all
+        self.log.seed_users([{"name": "alice", "token": "t"}])   # id 1, follows all
         self.cfg = make_cfg()
         add_endpoint(self.log, 1, "https://push.example/aaa")
 
@@ -314,7 +314,7 @@ class StaleEndpointTest(unittest.TestCase):
 
     def setUp(self):
         self.log = EventLog(None)
-        self.log.seed_users([{"name": "anna", "token": "t"}])   # id 1
+        self.log.seed_users([{"name": "alice", "token": "t"}])   # id 1
         self.eid = add_endpoint(self.log, 1, "https://web.push.apple.com/xyz")
 
     def worker(self):

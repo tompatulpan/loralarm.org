@@ -62,14 +62,14 @@ Layout on the container:
    ssh <root@lxc> journalctl -u loralarm -f
    ```
 
-   Expected: MQTT connect to 192.168.2.26, config load, one console line per
+   Expected: MQTT connect to 192.0.2.26, config load, one console line per
    live uplink.
 
 5. **Verify** from the container:
 
    ```bash
    # broker credentials work from here (also proves the firewall path):
-   mosquitto_sub -h 192.168.2.26 -u "$LORALARM_MQTT_USER" -P "$(cat /etc/loralarm/mqtt.pass)" \
+   mosquitto_sub -h 192.0.2.26 -u "$LORALARM_MQTT_USER" -P "$(cat /etc/loralarm/mqtt.pass)" \
        -t 'application/+/device/+/event/up' -C 1 -W 60
    # web app answers:
    curl -s http://127.0.0.1:8080/ | head

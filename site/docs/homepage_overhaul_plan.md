@@ -3,12 +3,12 @@
 Working doc for rebuilding the homepage from `site/docs/dark_mockup.html`, with
 dual language from the start (per `site/docs/language.md`).
 
-## 0. Decisions (locked with Tomas)
+## 0. Decisions (locked with the maintainer)
 
 | Topic | Decision |
 |---|---|
 | Theme | **Dark only** — dark mockup tokens replace the current light theme site-wide |
-| Hero status panel | **Demo mode confirmed (Tomas)** — localized demo data from `data/statusdemo.json`; live data from the backend is a future follow-up that waits on the PWA API (see §4) |
+| Hero status panel | **Demo mode confirmed (maintainer)** — localized demo data from `data/statusdemo.json`; live data from the backend is a future follow-up that waits on the PWA API (see §4) |
 | Current long-form homepage | **Moves to an About page** (`/om/`, `/en/about/`); homepage becomes the mockup's compact landing page |
 | Language split | Per `language.md`: `sv` at `/`, `en` at `/en/` |
 
@@ -122,7 +122,7 @@ rotation in flow, `h1` scale-down.
 - Carry over the open TODOs from `_index.md` (email link, GitHub URL) so they
   don't get lost — same TODO markers in `om.md`.
 
-## 6. Open questions (for Tomas)
+## 6. Open questions (for the maintainer)
 
 1. **Status panel exposure:** summary-only (a), real names (b), or demo until
    PWA API lands (c)? Default suggestion: demo mode at launch (c), then summary
@@ -138,7 +138,7 @@ rotation in flow, `h1` scale-down.
 ## 7. Implementation phases
 
 Each phase ends with `env -u LD_LIBRARY_PATH hugo` (build) + link check of
-touched URLs; no git adding/committing (per AGENTS.md, staging is Tomas's).
+touched URLs; no git adding/committing (per AGENTS.md, staging is the maintainer's).
 
 | Phase | Scope | Files |
 |---|---|---|
