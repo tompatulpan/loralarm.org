@@ -129,19 +129,19 @@ other = "Healthy, nominal, reporting on schedule."
 other = "WARNING"
 
 [legendWarnDesc]
-other = "Weak signal, low battery, missed check-in."
+other = "Low battery – the device still works, plan maintenance."
 
 [legendAlertName]
 other = "ALERT"
 
 [legendAlertDesc]
-other = "Triggered event. Needs your attention now."
+other = "Triggered event or lost supervision: alarm, no contact within the watchdog, or an empty battery. Needs your attention now."
 
-[legendOfflineName]
-other = "OFFLINE"
+[legendOffName]
+other = "DISARMED (AV)"
 
-[legendOfflineDesc]
-other = "No contact within the expected interval."
+[legendOffDesc]
+other = "Alarm off – the row is dimmed and alarms are hidden until re-armed."
 
 # --- Docs ---
 [docsKicker]

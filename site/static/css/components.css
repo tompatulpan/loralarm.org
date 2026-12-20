@@ -154,7 +154,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .led-ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .led-warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 .led-alert { background: var(--alert); box-shadow: 0 0 8px var(--alert); animation: blink 1.4s infinite; }
-.led-offline { background: #3a4654; }
+.led-off { background: #3a4654; }
 @keyframes blink { 50% { opacity: 0.25; } }
 
 /* Signal bars (RSSI/SNR level) */

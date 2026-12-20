@@ -129,19 +129,19 @@ other = "Frisk, normal, rapporterar enligt schema."
 other = "VARNING"
 
 [legendWarnDesc]
-other = "Svag signal, lågt batteri, missad incheckning."
+other = "Lågt batteri – enheten fungerar ännu, planera underhåll."
 
 [legendAlertName]
 other = "LARM"
 
 [legendAlertDesc]
-other = "Utlöst händelse. Kräver omedelbar uppmärksamhet."
+other = "Utlöst händelse eller förlorad övervakning: larm, ingen kontakt inom watchdog eller tomt batteri."
 
-[legendOfflineName]
-other = "OFFLINE"
+[legendOffName]
+other = "AV"
 
-[legendOfflineDesc]
-other = "Ingen kontakt inom det förväntade intervallet."
+[legendOffDesc]
+other = "Larm avstängt – raden dimmas och larmen döljs tills larmet slås på igen."
 
 # --- Guider ---
 [docsKicker]
