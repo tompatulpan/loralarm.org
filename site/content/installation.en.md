@@ -196,7 +196,7 @@ sudo systemctl restart ntfy
 curl -d "Test from LoRaLarm" https://alarm.example.org/alarm-demo
 ```
 
-The app and subscriptions: see [ntfy](/ntfy/).
+The app and subscriptions: see [ntfy](/en/ntfy/).
 
 ## 7. Pushover
 
@@ -207,7 +207,7 @@ LORALARM_PUSHOVER_USER=<your user key>
 LORALARM_PUSHOVER_TOKEN=<app token>
 ```
 
-See [Pushover](/pushover/) for the phone app.
+See [Pushover](/en/pushover/) for the phone app.
 
 ## 8. HTTPS and the PWA
 

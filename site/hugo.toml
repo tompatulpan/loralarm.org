@@ -6,7 +6,7 @@ title = "LoRaLarm"
 [params]
   github = "https://github.com/tompatulpan/loralarm.org"
 
-# --minify kollapsar i övrigt radbrytningar inuti <pre>-kodblock
+# --minify collapses line breaks inside <pre> code blocks otherwise
 [minify.tdewolff.html]
   keepWhitespace = true
 
@@ -53,8 +53,7 @@ title = "LoRaLarm"
 [languages.en.params]
 description = "An open and free alarm system – an IoT solution built on LoRaWAN."
 
-# Apart from the home page and installation, pages exist only in Swedish;
-# the menus link there until they are translated.
+# Every page exists in both languages; pageRef resolves to the translation.
 [[languages.en.menus.main]]
   name = "Home"
   pageRef = "/"
@@ -67,17 +66,17 @@ description = "An open and free alarm system – an IoT solution built on LoRaWA
 
 [[languages.en.menus.main]]
   name = "ntfy"
-  url = "/ntfy/"
+  pageRef = "/ntfy"
   weight = 3
 
 [[languages.en.menus.main]]
   name = "Pushover"
-  url = "/pushover/"
+  pageRef = "/pushover"
   weight = 4
 
 [[languages.en.menus.main]]
   name = "Tested devices"
-  url = "/testadeenheter/"
+  pageRef = "/testadeenheter"
   weight = 5
 
 [[languages.sv.menus.main]]
@@ -87,5 +86,5 @@ description = "An open and free alarm system – an IoT solution built on LoRaWA
 
 [[languages.en.menus.main]]
   name = "About"
-  url = "/om/"
+  pageRef = "/om"
   weight = 6

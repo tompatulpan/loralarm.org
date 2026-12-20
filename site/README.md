@@ -1,44 +1,57 @@
 # site/ – loralarm.org (Hugo)
 
-Källkoden till [loralarm.org](https://loralarm.org) – en Hugo-webbplats som byggs och publiceras automatiskt på Cloudflare Pages vid varje `git push`.
+The source of [loralarm.org](https://loralarm.org) – a Hugo site that is built and published
+automatically on Cloudflare Pages on every `git push`.
 
-## Redigera webbplatsen
+## Editing the site
 
-1. Installera [Hugo](https://gohugo.io/installation/) (extended behövs ej – ingen SCSS).
-2. Kör `hugo server` i `site/` – förhandsgranska på http://localhost:1313
-3. Redigera sidtexten i `content/_index.md` (Markdown).
-4. `git add`, `git commit`, `git push` – Cloudflare Pages bygger och publicerar automatiskt.
+1. Install [Hugo](https://gohugo.io/installation/) (the version is pinned in `.tool-versions` at the repo root).
+2. Run `hugo server` in `site/` – preview at http://localhost:1313
+3. Edit the page text in `content/` (Markdown).
+4. `git add`, `git commit`, `git push` – Cloudflare Pages builds and publishes automatically.
 
-## Bilder
+## Languages
 
-Lägg bildfiler i `static/images/` och referera dem i Markdown som `/images/filnamn.jpg`.
+Every page exists in Swedish and English. Swedish is the default language and lives at `/`,
+English at `/en/`. A page is a pair of files: `content/<page>.md` (Swedish) and
+`content/<page>.en.md` (English) – Hugo links them as translations, and the language switcher
+(`layouts/partials/lang.html`) links to the translation when one exists, otherwise to the other
+language's home page. Menu entries are defined per language in `hugo.toml`; use `pageRef` so the
+link resolves to the translation. UI strings live in `i18n/sv.toml` and `i18n/en.toml` – add new
+keys to both.
 
-## Struktur
+## Images
 
-- `content/` – sidtext (Markdown)
-- `layouts/` – mallar (Go templates)
-- `static/` – bilder och andra statiska filer
-- `hugo.toml` – webbplatskonfiguration
+Put image files in `static/images/` and reference them in Markdown as `/images/filename.jpg`.
+See `static/images/README.md` for the images currently used.
 
-## Cloudflare Pages-inställningar
+## Structure
 
-| Inställning | Värde |
+- `content/` – page text (Markdown, one pair per page: `.md` = sv, `.en.md` = en)
+- `layouts/` – templates (Go templates)
+- `static/` – images and other static files
+- `i18n/` – UI strings per language
+- `hugo.toml` – site configuration, languages and menus
+
+## Cloudflare Pages settings
+
+| Setting | Value |
 |---|---|
 | Root directory | `site` |
 | Framework preset | Hugo |
 | Build command | `hugo --minify` |
 | Build output directory | `public` |
 
-Hugo-versionen styrs av `.tool-versions` i repots rot (`hugo 0.168.0`) – ingen
-miljövariabel behövs. Sätt i så fall miljövariabeln **exakt** som
-`HUGO_VERSION` = `0.168.0` (namn utan komma/blanksteg, värde utan citattecken),
-i både Production- och Preview-miljön.
+The Hugo version is controlled by `.tool-versions` in the repo root (`hugo extended_0.168.0`) – no
+environment variable is needed. If you set one anyway, set the environment variable **exactly** as
+`HUGO_VERSION` = `0.168.0` (name without commas/spaces, value without quotes),
+in both the Production and Preview environments.
 
-## Kommande steg (innehållsplan)
+## Next steps (content plan)
 
-- [ ] Lägg in bilderna i `static/images/` (se `static/images/README.md`) – referenserna i Markdown är klara
-- [ ] Fyll i TODO-markörerna i `content/_index.md` (git-repo-länk, e-post)
-- [x] Återställ/Bygg `content/testadeenheter.md` (skriven på nytt utifrån enheterna i repot – Grav-exporten behövs inte längre)
-- [ ] Nyhetssektion (`content/news/` – listmallen finns redan)
-- [ ] Engelsk version (multi-language: lägg `[languages.en]` i `hugo.toml` och `_index.en.md`)
-- [ ] Docs/guider (`content/docs/`)
+- [ ] Add the images to `static/images/` (see `static/images/README.md`) – the Markdown references are ready
+- [ ] Fill in the TODO markers in `content/_index.md` (git repo link, email)
+- [x] Restore/rebuild `content/testadeenheter.md` (rewritten from the devices in the repo – the Grav export is no longer needed)
+- [ ] News section (`content/news/` – the list template already exists)
+- [x] English version (multi-language: `[languages.en]` in `hugo.toml`, `*.en.md` content files – all pages now exist in sv and en)
+- [ ] Docs/guides (`content/docs/`)

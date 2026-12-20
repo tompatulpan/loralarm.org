@@ -1,6 +1,6 @@
-{{- /* Språkväljare: länkar till sidans översättning, annars till
-       andra språkets startsida. Standardspråket (sv) ligger på "/",
-       engelskan i "/en/". */ -}}
+{{- /* Language switcher: links to the page's translation, otherwise to
+       the other language's home page. The default language (sv) lives on "/",
+       English in "/en/". */ -}}
 {{- $current := .Site.Language.Lang }}
 <span class="lang" aria-label="{{ i18n "switchLanguage" }}">
 {{- $first := true }}

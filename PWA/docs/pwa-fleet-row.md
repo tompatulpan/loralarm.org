@@ -1,148 +1,148 @@
-# Flottraden (sensor-badge) — strukturerad definition
+# The fleet row (sensor badge) — structured definition
 
-Sanningskälla för hur en enhetsrad ritas i Status-vyn. Gäller **båda teman**
-(Standard och Statuspanelsvy): samma innehåll, samma regler, olika skal/typografi.
-Referensskiss: `PWA/docs/pwa-mockup-v2.html` (ruta 1 och 2). Klassnamn nedan är
-skissens (`row2`/`led`/`nm`/`pill`/`rd`/`sig`).
+Source of truth for how a device row is drawn in the Status view. Applies to **both themes**
+(Standard and Status panel view): same content, same rules, different scale/typography.
+Reference sketch: `PWA/docs/pwa-mockup-v2.html` (boxes 1 and 2). The class names below are
+the sketch's (`row2`/`led`/`nm`/`pill`/`rd`/`sig`).
 
-## Zonkarta
+## Zone map
 
 ```
          Z0            Z1          Z2: .nm                    Z3: .pill
          ┌3px┐        ┌────┐
-RAD 1:   │   │  .led  │  namn  <small>· grupp</small>    <span class="pill …">
+ROW 1:   │   │  .led  │  name  <small>· group</small>    <span class="pill …">
          │   │        └────┘
-RAD 2:   │   │            .rd — <span class="temp"> · <span class="bat"> ─ <span class="sp"> ─ senast — <span class="sig">
+ROW 2:   │   │            .rd — <span class="temp"> · <span class="bat"> ─ <span class="sp"> ─ last seen — <span class="sig">
          └───┘                                                                    ▲
-                                                                                  Z5 (sista elementet i .rd)
+                                                                                  Z5 (last element in .rd)
 ```
 
-Två textrader, alltid. Inget innehåll radbryts någonsin — overflow blir `…` (ellips).
+Two text rows, always. No content ever wraps — overflow becomes `…` (ellipsis).
 
-## Zoner
+## Zones
 
-### Z0 — Allvarslist (radens vänsterkant)
+### Z0 — Severity bar (the row's left edge)
 
-**Placering:** ingen egen ruta — det är radens **yttre vänsterkant**, en 3 px bred
-vertikal list som sträcker sig över radens hela höjd, ritad *före* Z1 (LED/ikonen).
-Implementeras som `border-left: 3px solid` på raden. De 3 px:en är **alltid
-reserverade** (listen är transparent i normaltillståndet) — ingenting flyttar sig
-när ett larm kommer, raden byter bara färg på plats. Allvarslisten parar ihop
-sig med en svag bakgrundston över hela raden; tillsammans syns problemrader
-perifert, utan att läsas.
+**Placement:** no box of its own — it is the row's **outer left edge**, a 3 px wide
+vertical bar spanning the row's full height, drawn *before* Z1 (the LED/icon).
+Implemented as `border-left: 3px solid` on the row. The 3 px are **always
+reserved** (the bar is transparent in the normal state) — nothing moves when an
+alarm arrives, the row only changes colour in place. The severity bar pairs with
+a faint background tint across the whole row; together, problem rows are visible
+peripherally, without being read.
 
-| Tillstånd | Z0-list | Bakgrundston på raden | allt annat som följer med |
+| State | Z0 bar | Row background tint | Everything else that follows |
 |---|---|---|---|
-| normal | transparent (osynlig) | ingen | LED grön, pill OK |
-| varning | bärnsten | `rgba(251,191,36,.05)` | LED bärnsten, varningspill |
-| aktivt larm | röd | `rgba(248,113,113,.06)` | LED röd + blink, larmpill |
+| normal | transparent (invisible) | none | LED green, pill OK |
+| warning | amber | `rgba(251,191,36,.05)` | LED amber, warning pill |
+| active alarm | red | `rgba(248,113,113,.06)` | LED red + blink, alarm pill |
 
 ```
-── NORMAL ────────────────────────────     ─── LARM (samma DOM, andra klasser) ───
+── NORMAL ────────────────────────────     ─── ALARM (same DOM, other classes) ───
 <div class="row2">                         <div class="row2 alarm-r">
 │ ┊  border-left: 3px transparent          █   border-left: 3px var(--red)
-│ ┊  (3 px alltid reserverade —            █   background: rgba(248,113,113,.06)
-│ ┊   inget flyttar sig)                   █
-│ ●  .led                → grön            █ ● .led            → röd, blink 1.4 s
-│    .nm + small         → oförändrad      █   .nm + small      → oförändrad
+│ ┊  (3 px always reserved —               █   background: rgba(248,113,113,.06)
+│ ┊   nothing moves)                       █
+│ ●  .led                → green           █ ● .led            → red, blink 1.4 s
+│    .nm + small         → unchanged       █   .nm + small      → unchanged
 │    .pill               → .pill.ok  "OK"  █   .pill            → .pill.alarm "TILTLARM"
 │    .rd:                →                 █   .rd:             →
-│      .temp · .bat      → muted/teal      █     .temp · .bat   → oförändrad
-│      .sp  (mellanrum)                   █     .sp
-│      senast-span        → muted          █     senast-span    → muted
-│      .sig i.on ×N      → staplar        █     .sig i.on ×N   → staplar
+│      .temp · .bat      → muted/teal      █     .temp · .bat   → unchanged
+│      .sp  (spacer)                       █     .sp
+│      last-seen span    → muted           █     last-seen span  → muted
+│      .sig i.on ×N      → bars            █     .sig i.on ×N   → bars
 </div>                                     </div>
 
-Varning heter .warn-r (bärnsten list + .05-ton, .pill.warn); avslagen
-enhet heter .dim (raden opacity .6, .led grå, .pill.off).
+Warning is `.warn-r` (amber bar + .05 tint, `.pill.warn`); a disarmed
+device is `.dim` (row opacity .6, `.led` grey, `.pill.off`).
 ```
 
-I Standard-temat (separata kort) ritas listen på kortets vänsterkant; i
-Statuspanelsvyn på radkanten inne i den gemensamma panelen.
+In the Standard theme (separate cards) the bar is drawn on the card's left edge; in
+the Status panel view on the row edge inside the shared panel.
 
-### Z1 — Statusindikator (den vänstra "ikonen")
+### Z1 — Status indicator (the left-hand "icon")
 
-| | Standard | Statuspanelsvy |
+| | Standard | Status panel view |
 |---|---|---|
-| Element | ikonruta 34×34, kind-ikon (Lucide): sensor=disk, door=dörr, water=droppe, button=cirkel | glödande LED, 9–10 px |
-| Bakgrund | `#1c2430`, radie 9 px | ingen (glöd via box-shadow) |
-| Färg | `currentColor` (tematext) | värsta tillståndet: **ok** grön · **warn** bärnsten · **alarm** röd + blink 1.4 s · **av** grå `#3a4654` |
-| Vertikalt | centrerad över rad 1–2 | i linje med namnet (rad 1) |
+| Element | icon box 34×34, kind icon (Lucide): sensor=disk, door=door, water=droplet, button=circle | glowing LED, 9–10 px |
+| Background | `#1c2430`, radius 9 px | none (glow via box-shadow) |
+| Colour | `currentColor` (theme text) | worst state: **ok** green · **warn** amber · **alarm** red + blink 1.4 s · **off** grey `#3a4654` |
+| Vertical | centred across rows 1–2 | aligned with the name (row 1) |
 
-### Z2 — Identitet (rad 1 vänster)
+### Z2 — Identity (row 1 left)
 
-| Element | Innehåll | Källa (API) |
+| Element | Content | Source (API) |
 |---|---|---|
-| namn | enhetsnamn, mono i statuspanelsvyn, sans (fetare) i standard | `name` |
-| grupp | `· grupp` i mindre/muted gråton, **endast om gruppen finns** | `group` |
-| ingen push | `· ingen push` i gråton, endast när användaren stängt av PWA-push för enheten (per konto; ntfy/Pushover påverkas inte) | `following` |
-| Trångt | namnet trunkeras **först** med `…`; grupp- och ingen-push-texten döljs hellre än att namnet klipps | — |
+| name | device name, mono in the status panel view, sans (bolder) in standard | `name` |
+| group | `· grupp` in smaller/muted grey, **only if the group exists** | `group` |
+| no push | `· ingen push` in grey, only when the user has turned off PWA push for the device (per account; ntfy/Pushover are not affected) | `following` |
+| Tight | the name is truncated **first** with `…`; the group and no-push texts are hidden rather than the name being cut | — |
 
-**Utbytt i v2:** "🛡 larm på"-chippet försvinner (på är normaltillståndet). Avslagen
-tid visas i pillen (Z3) i stället. family-rad (RAD 3 i gamla layouten) försvinner
-— grupp ligger här.
+**Replaced in v2:** the "🛡 larm på" chip is gone (armed is the normal state). Disarmed
+time is shown in the pill (Z3) instead. The family row (ROW 3 in the old layout) is gone
+— the group lives here.
 
-### Z3 — Statuspill (rad 1 höger)
+### Z3 — Status pill (row 1 right)
 
-Prioritet (första träff gäller):
+Priority (first match wins):
 
-| Prioritet | Pill | Färg | Källa |
+| Priority | Pill | Colour | Source |
 |---|---|---|---|
-| 1 | aktivt larm: etiketten versal, t.ex. `DÖRRLARM`, `TILTLARM` | röd | `active[]` + `state.alarms` |
-| 2 | nyligen stängt larm (puls): etikett + `· tid` | röd | `state.recent[]` |
-| 3 | `INGEN KONTAKT` (stale-larm aktivt) | röd | `active[]: "stale"` |
-| 4 | avslaget larm: `AV · HH:MM` med bell-off-ikon i statuspanelsvyn | muted/grå | `armed: false` + `armed_until` |
-| 5 | annars `OK` | grön | — |
+| 1 | active alarm: the label in capitals, e.g. `DÖRRLARM`, `TILTLARM` | red | `active[]` + `state.alarms` |
+| 2 | recently cleared alarm (pulse): label + `· time` | red | `state.recent[]` |
+| 3 | `INGEN KONTAKT` (stale alarm active) | red | `active[]: "stale"` |
+| 4 | disarmed alarm: `AV · HH:MM` with a bell-off icon in the status panel view | muted/grey | `armed: false` + `armed_until` |
+| 5 | otherwise `OK` | green | — |
 
-`white-space: nowrap`, `max-width` med ellips som sista utväg. Vid avslagen
-enhet utan `armed_until` ("tills vidare"): bara `AV`.
+`white-space: nowrap`, `max-width` with ellipsis as the last resort. For a disarmed
+device without `armed_until` ("tills vidare"): just `AV`.
 
-### Z4 — Mätvärden (rad 2)
+### Z4 — Measurements (row 2)
 
-Vänstergrupperat: `temp` `·` `batteri` — därefter flex-mellanrum — `senast sedd`.
+Grouped left: `temp` `·` `battery` — then a flex spacer — `last seen`.
 
-| Element | Format | Färg | Källa |
+| Element | Format | Colour | Source |
 |---|---|---|---|
-| temperatur | `3.8°C` (en decimal, ingen mellanrum mellan värde och enhet); `—` om saknas | teal (statuspanel) / blå (standard); färg bara som signalvärde | `temperature` |
-| batteri | `[batt-ikon] 2.94V · 57%` — ikon (Lucide battery, 14 px) framför; procenten alltid med när den finns. `—` om inget batteri rapporteras | muted normalt; **bärnsten när `battery_pct < 20`**; röd vid `battery_empty` | `battery_voltage`, `battery_pct` |
-| senast sedd | `1 min` · `5 min` · `2 h` · `3 d` (kortformer; aldrig radbrutet) | muted normalt; **röd när > 24 h** | `last_seen` |
-| färgprincip | "Färg bara när något är fel" — normala värden ska inte skrika | | |
+| temperature | `3.8°C` (one decimal, no space between value and unit); `—` if missing | teal (status panel) / blue (standard); colour only as a signal value | `temperature` |
+| battery | `[batt icon] 2.94V · 57%` — icon (Lucide battery, 14 px) in front; the percentage is always included when available. `—` if no battery is reported | muted normally; **amber when `battery_pct < 20`**; red on `battery_empty` | `battery_voltage`, `battery_pct` |
+| last seen | `1 min` · `5 min` · `2 h` · `3 d` (short forms; never wrapped) | muted normally; **red when > 24 h** | `last_seen` |
+| colour principle | "Colour only when something is wrong" — normal values should not scream | | |
 
-### Z5 — Signal (rad 2 höger)
+### Z5 — Signal (row 2 right)
 
-4 staplar, 4 px breda, höjder 5/8/11/14 px.
+4 bars, 4 px wide, heights 5/8/11/14 px.
 
-| Regel | Värde |
+| Rule | Value |
 |---|---|
-| antal tända staplar (RSSI) | ≥ −60 → 4 · ≥ −80 → 3 · ≥ −100 → 2 · annars 1 |
-| färg (SNR, falls worst) | `snr ≥ 5` teal/grön · `snr ≥ 0` bärnsten · `snr < 0` röd (RSSI-trösklar när SNR saknas: ≥ −80 ok, ≥ −100 warn) |
-| släckta staplar | linjefärg |
-| tooltip | `RSSI −62dBm · SNR 9.1dB` (hover/dösen) |
-| ikon saknas | ingen signal-mätare alls när `rssi: null` (elementet renderas inte) |
+| lit bars (RSSI) | ≥ −60 → 4 · ≥ −80 → 3 · ≥ −100 → 2 · otherwise 1 |
+| colour (SNR, worst case) | `snr ≥ 5` teal/green · `snr ≥ 0` amber · `snr < 0` red (RSSI thresholds when SNR is missing: ≥ −80 ok, ≥ −100 warn) |
+| unlit bars | line colour |
+| tooltip | `RSSI −62dBm · SNR 9.1dB` (hover/pause) |
+| icon missing | no signal meter at all when `rssi: null` (the element is not rendered) |
 
-## Radnivå
+## Row level
 
-| Regel | Värde |
+| Rule | Value |
 |---|---|
-| höjd | exakt 2 textrader (~64 px totalt), `padding 11px 16px` |
-| dim | avslagen enhet: hela raden `opacity .6` **och** Z1-grå LED |
-| sortering | 1) rader med larm/varning först 2) därefter namn (v2: "larm först") |
-| tryckyta | hela raden ≥ 44 px, navigerar till enhetsdetaljen |
+| height | exactly 2 text rows (~64 px total), `padding 11px 16px` |
+| dim | disarmed device: the whole row `opacity .6` **and** a grey Z1 LED |
+| sorting | 1) rows with alarm/warning first 2) then name (v2: "alarms first") |
+| click target | the whole row ≥ 44 px, navigates to the device detail |
 
-## Temaskillnader — sammanfattning
+## Theme differences — summary
 
-| Zon | Standard | Statuspanelsvy |
+| Zone | Standard | Status panel view |
 |---|---|---|
-| Z1 | ikonruta 34×34 | LED 9 px, tillståndsfärgad (röd = blink) |
-| Z2 namn | sans, 600, .82rem | mono, 400, 13 px |
-| Z3 pill | fylld pill (grön/röd/… solidare) | konturpill med tonad bakgrund, mono 10–11 px |
-| Z4 färgsignaler | blå temp, bärnsten-lågt-batteri | teal temp, bärnsten-lågt-batteri |
-| Z5 staplar | 3 px breda, grön/gul/röd | 4 px breda, teal/bärnsten/röd |
-| bakgrund | separata kort med ruta/kant | raderna ligger i ETT ultrapanel (`#fleet`), skiljs av hairlines |
-| Z0 | (v2) kantlist på kortkanten | kantlist på radkanten, synligare mot panelen |
+| Z1 | icon box 34×34 | LED 9 px, state-coloured (red = blink) |
+| Z2 name | sans, 600, .82rem | mono, 400, 13 px |
+| Z3 pill | filled pill (green/red/… more solid) | outline pill with tinted background, mono 10–11 px |
+| Z4 colour signals | blue temp, amber low battery | teal temp, amber low battery |
+| Z5 bars | 3 px wide, green/yellow/red | 4 px wide, teal/amber/red |
+| background | separate cards with box/border | the rows sit in ONE ultra panel (`#fleet`), separated by hairlines |
+| Z0 | (v2) edge bar on the card edge | edge bar on the row edge, more visible against the panel |
 
-## Datakällor
+## Data sources
 
-Allt från `GET /api/devices` (per rad) + `GET /api/state` (global, för recent):
+Everything from `GET /api/devices` (per row) + `GET /api/state` (global, for recent):
 `name, family, kind, group, temperature, battery_voltage, battery_pct, rssi,
 snr, last_seen, armed, armed_until, active[], following`.

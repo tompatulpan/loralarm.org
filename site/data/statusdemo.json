@@ -1,5 +1,5 @@
 {
-  "_note": "Fiktiv demo-data (påhittad 2026-11-20): raderna följer LoRaLarm-PWA:ns fleetlista-format (LED, brusstapel, temp · batteri · tid) men varje namn och varje värde är påhittat. Ingen koppling till registret på alarms.loralarm.org, inga konton, inga grupper, ingen inloggning — se även partialmallen (status-panel.html).",
+  "_note": "Fictional demo data (invented 2026-11-20): the rows follow the LoRaLarm PWA's fleet list format (LED, signal bars, temp · battery · time) but every name and every value is invented. No connection to the registry on alarms.loralarm.org, no accounts, no groups, no login — see also the partial template (status-panel.html).",
   "sv": {
     "pill": "3 AKTIVA LARM · 10 ENHETER ONLINE",
     "pillCls": "pill-alert",

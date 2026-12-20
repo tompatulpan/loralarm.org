@@ -1,4 +1,4 @@
-/* Grund: reset och typografi */
+/* Base: reset and typography */
 * { box-sizing: border-box; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -11,13 +11,13 @@ body {
   color: var(--text);
   background: var(--bg);
   line-height: 1.6;
-  /* Ritpappersrutnät från designmockupen */
+  /* Graph-paper grid from the design mockup */
   background-image:
     linear-gradient(var(--line) 1px, transparent 1px),
     linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 48px 48px;
   background-position: center top;
-  /* Fast rutnät: hemsidans opaka sektioner linjerar då sömlöst med bakgrunden */
+  /* Fixed grid: the home page's opaque sections then align seamlessly with the background */
   background-attachment: fixed;
 }
 

@@ -1,5 +1,5 @@
-// Klicka på en bild → öppna den förstorad i ett overlay-lager.
-// Stäng med klick utanför bilden eller Esc.
+// Click an image → open it enlarged in an overlay layer.
+// Close with a click outside the image or Esc.
 (function () {
   var overlay = document.createElement("div");
   overlay.className = "lightbox-overlay";

@@ -1,14 +1,14 @@
-# Bilder
+# Images
 
-Bilderna som används på webbplatsen. Referenser i Markdown: `/images/<filnamn>`.
+The images used on the website. References in Markdown: `/images/<filename>`.
 
-| Fil                        | Motiv                                       | Används på    |
-|----------------------------|---------------------------------------------|---------------|
-| sensorgateway.jpg          | Gateway (basenhet) och LoRa-enheter         | Startsidan    |
-| montagemotor.jpg           | Sensormontering på utombordare              | Startsidan    |
-| arkitektur.png             | Systemarkitektur                           | Startsidan    |
-| statuspanel01.png          | Statuspanel/dashboard                       | Startsidan    |
-| pushnotiser.png            | Pushnotiser på telefon                      | Startsidan    |
-| pushnotiser2.jpg           | Pushnotiser på telefon                      | Startsidan    |
-| screenshot20260612171005.png | Pushnotiser på telefon (2026-06-12)      | Startsidan    |
-| node-red.png               | Node-RED-flow                               | /installation – **saknas ännu** |
+| File                         | Motif                                      | Used on     |
+|------------------------------|--------------------------------------------|-------------|
+| sensorgateway.jpg            | Gateway (base unit) and LoRa devices       | Home page   |
+| montagemotor.jpg             | Sensor mounting on an outboard motor       | Home page   |
+| arkitektur.png               | System architecture                        | Home page   |
+| statuspanel01.png            | Status panel/dashboard                     | Home page   |
+| pushnotiser.png              | Push notifications on a phone              | Home page   |
+| pushnotiser2.jpg             | Push notifications on a phone              | Home page   |
+| screenshot20260612171005.png | Push notifications on a phone (2026-06-12) | Home page   |
+| node-red.png                 | Node-RED flow                              | /installation – **still missing** |

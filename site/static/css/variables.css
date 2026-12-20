@@ -1,16 +1,16 @@
-/* Design-tokens – mörkt tema (site/docs/dark_mockup.html). Ändra färg/typografi
-   här, allt annat följer. Namnen --line/--text/… är det kanoniska mörka set
-   som hemsidans komponenter använder; aliasen --fg/--card/--border/… finns
-   kvar för dokumentssidornas mallar. */
+/* Design tokens – dark theme (site/docs/dark_mockup.html). Change colour/typography
+   here, everything else follows. The names --line/--text/… are the canonical dark set
+   used by the home page's components; the aliases --fg/--card/--border/… remain
+   for the documentation pages' templates. */
 :root {
   color-scheme: dark;
 
   --bg: #0b0f14;
-  --bg-panel: #19212a;   /* panels (cards) – ljusare än tidigare #11161f */
-  --bg-panel-2: #171f28; /* inner cards – ljusare än tidigare #0e131b */
-  --line: #242e3a;      /* ljusare än tidigare #1d2632 */
-  --text: #eef2f7;       /* ljusare än tidigare #e6edf3 */
-  --text-muted: #96a3b0; /* ljusare än tidigare #8b98a5 */
+  --bg-panel: #19212a;   /* panels (cards) – lighter than the previous #11161f */
+  --bg-panel-2: #171f28; /* inner cards – lighter than the previous #0e131b */
+  --line: #242e3a;      /* lighter than the previous #1d2632 */
+  --text: #eef2f7;       /* lighter than the previous #e6edf3 */
+  --text-muted: #96a3b0; /* lighter than the previous #8b98a5 */
 
   --accent: #2dd4bf;
   --accent-dim: #164e4a;
@@ -21,12 +21,12 @@
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   --sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 
-  /* Aliaser för äldre temanamn (layout.css/components.css/base.css) */
+  /* Aliases for older theme names (layout.css/components.css/base.css) */
   --fg: var(--text);
   --muted: var(--text-muted);
   --card: var(--bg-panel);
   --border: var(--line);
-  --accent-dark: #5eead4;               /* hover: ljusare accentyta i mörkt tema */
+  --accent-dark: #5eead4;               /* hover: lighter accent surface in the dark theme */
   --accent-soft: rgba(45, 212, 191, 0.12);
   --code-bg: var(--bg-panel-2);
   --code-fg: var(--text);

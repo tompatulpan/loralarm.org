@@ -1,6 +1,6 @@
-/* Komponenter: meny, bilder, kodblock, citat, tabeller */
+/* Components: menu, images, code blocks, quotes, tables */
 
-/* --- Meny --- */
+/* --- Menu --- */
 .brand {
   font-weight: 700;
   font-size: 1.15rem;
@@ -19,7 +19,7 @@ nav a:first-child { margin-left: 0; }
 nav a:hover { color: var(--accent); background: var(--accent-soft); }
 nav a.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 
-/* --- Logotyp och navigering (dark mockup) --- */
+/* --- Logo and navigation (dark mockup) --- */
 .logo {
   display: flex;
   align-items: center;
@@ -46,7 +46,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .site-nav nav.links a:hover { color: var(--text); background: none; }
 .site-nav nav.links a.active { color: var(--accent); background: none; font-weight: 600; }
 
-/* --- Språkväljare (chip som i designmockupen) --- */
+/* --- Language switcher (chip as in the design mockup) --- */
 .lang {
   font-family: var(--mono);
   font-size: 12px;
@@ -61,9 +61,9 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .lang a:hover { color: var(--accent); background: none; }
 .lang .sep { margin: 0 0.25rem; }
 
-/* --- Hemsidakomponenter (dark mockup) --- */
+/* --- Home page components (dark mockup) --- */
 
-/* Kicker-rubriker */
+/* Kicker headings */
 .kicker, .section-kicker {
   font-family: var(--mono);
   font-size: 12px;
@@ -85,7 +85,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .section-sub { color: var(--text-muted); max-width: 60ch; margin-bottom: 40px; }
 .section-kicker + h2 + .section-sub { margin-top: 8px; }
 
-/* Knappar */
+/* Buttons */
 .btn {
   display: inline-block;
   text-decoration: none;
@@ -100,7 +100,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .btn-ghost { border-color: var(--line); color: var(--text); }
 .btn-ghost:hover { color: var(--accent); border-color: var(--accent); }
 
-/* Meta-rad under hero-CTA:erna */
+/* Meta row under the hero CTAs */
 .meta-row {
   font-family: var(--mono);
   font-size: 12px;
@@ -111,7 +111,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 }
 .meta-row span::before { content: "● "; color: var(--ok); }
 
-/* Statuspanel (herokortet) */
+/* Status panel (the hero card) */
 .panel {
   background: var(--bg-panel);
   border: 1px solid var(--line);
@@ -131,11 +131,11 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .device .name { font-family: var(--mono); font-size: 13px; }
 .device .state { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
 
-/* Hela registret (10 demorader i PWA-format): tätare rader så panelen
-   fortfarande andas i heron; på smala skärmar capas höjden med scroll.
-   Signalstapeln ligger längst till höger i raden (state pressas dit av
-   margin-left:auto); staplarnas defaultmarginal slås bort — radens gap
-   räcker som mellanrum. */
+/* The whole registry (10 demo rows in PWA format): tighter rows so the panel
+   still breathes in the hero; on narrow screens the height is capped with scroll.
+   The signal bars sit at the far right of the row (state is pushed there by
+   margin-left:auto); the bars' default margin is removed — the row's gap
+   is enough as spacing. */
 #status-panel .device { padding: 9px 10px; gap: 10px; }
 #status-panel .device .name { font-size: 12.5px; }
 #status-panel .device .signal { margin-left: 0; }
@@ -143,7 +143,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
   #status-panel { max-height: 380px; overflow-y: auto; scrollbar-width: thin; }
 }
 
-/* LED-lampor: samma betydelse som på enheterna (se design-language-sektionen) */
+/* LEDs: same meaning as on the devices (see the design-language section) */
 .led { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
 .led-ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .led-warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
@@ -151,7 +151,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .led-offline { background: #3a4654; }
 @keyframes blink { 50% { opacity: 0.25; } }
 
-/* Signalstaplar (RSSI/SNR-nivå) */
+/* Signal bars (RSSI/SNR level) */
 .signal { display: flex; align-items: flex-end; gap: 2px; height: 14px; margin-left: 12px; }
 .signal i { width: 3px; background: var(--accent); border-radius: 1px; opacity: 0.9; }
 .signal i:nth-child(1) { height: 4px; }
@@ -160,7 +160,7 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .signal i:nth-child(4) { height: 14px; }
 .signal.weak i:nth-child(3), .signal.weak i:nth-child(4) { background: var(--line); }
 
-/* Tre kort: övervaka / alarmera / styr */
+/* Three cards: monitor / alarm / control */
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .card { background: var(--bg-panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
 .card .icon {
@@ -176,28 +176,28 @@ nav a.active { color: var(--accent); background: var(--accent-soft); font-weight
 .card p { font-size: 14px; color: var(--text-muted); margin: 0; }
 .card .tag { font-family: var(--mono); font-size: 11px; color: var(--accent); display: block; margin-bottom: 4px; }
 
-/* Arkitekturflöde: sensor → gateway → server */
+/* Architecture flow: sensor → gateway → server */
 .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 16px; align-items: stretch; margin-top: 8px; }
 .node { background: var(--bg-panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 20px; text-align: center; }
 .node .mono-label { font-family: var(--mono); font-size: 12px; color: var(--text); margin-bottom: 4px; }
 .node .node-sub { font-size: 12px; color: var(--text-muted); }
 .arrow { display: grid; place-items: center; color: var(--accent); font-family: var(--mono); font-size: 18px; }
 
-/* Design-language-förklaring */
+/* Design-language explanation */
 .legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .legend-item { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: var(--bg-panel-2); }
 .legend-item .led { margin-bottom: 10px; }
 .legend-item .l-name { font-family: var(--mono); font-size: 12px; margin-bottom: 2px; }
 .legend-item .l-desc { font-size: 12px; color: var(--text-muted); }
 
-/* Öppen källkod-band */
+/* Open source band */
 .os-band { display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .os-band .section-sub { margin-bottom: 0; }
 .badges { display: flex; gap: 10px; flex-wrap: wrap; }
 .badge { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); background: var(--bg-panel-2); border-radius: 6px; padding: 6px 12px; color: var(--text-muted); }
 .badge b { color: var(--text); font-weight: 500; }
 
-/* --- Bilder: figur med bildtext, centrerad och med begränsad bredd --- */
+/* --- Images: figure with caption, centred and with limited width --- */
 figure {
   margin: 1.5rem auto;
   text-align: center;
@@ -216,7 +216,7 @@ figcaption {
   margin-top: 0.45rem;
 }
 
-/* --- Lightbox: klicka på bilden för förstorad vy --- */
+/* --- Lightbox: click the image for an enlarged view --- */
 a.lightbox { display: block; cursor: zoom-in; }
 a.lightbox img { transition: transform 0.15s ease; }
 a.lightbox:hover img { transform: scale(1.02); }
@@ -241,7 +241,7 @@ a.lightbox:hover img { transform: scale(1.02); }
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 
-/* Bildgalleri via {{< gallery >}}-shortcoden: två kolumner, en på mobil */
+/* Image gallery via the {{< gallery >}} shortcode: two columns, one on mobile */
 .gallery {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -253,7 +253,7 @@ a.lightbox:hover img { transform: scale(1.02); }
   .gallery { grid-template-columns: 1fr; }
 }
 
-/* --- Kod --- */
+/* --- Code --- */
 code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.9em;
@@ -272,7 +272,7 @@ pre {
 }
 pre code { background: none; padding: 0; font-size: 1em; }
 
-/* --- Citat/notiser --- */
+/* --- Quotes/notices --- */
 blockquote {
   margin: 1rem 0;
   padding: 0.5rem 1rem;
@@ -282,13 +282,13 @@ blockquote {
   color: var(--muted);
 }
 
-/* --- Tabeller --- */
+/* --- Tables --- */
 table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
 th, td { border: 1px solid var(--border); padding: 0.45rem 0.6rem; text-align: left; }
 th { background: var(--card); }
 tbody tr:nth-child(even) { background: var(--card); }
 
-/* --- Nyhetslistan (list.html) --- */
+/* --- News list (list.html) --- */
 .list { list-style: none; padding: 0; }
 .list li {
   display: flex;
@@ -298,12 +298,12 @@ tbody tr:nth-child(even) { background: var(--card); }
   border-bottom: 1px solid var(--border);
 }
 
-/* Hero-text och CTA:er */
+/* Hero text and CTAs */
 .lede { color: var(--text-muted); font-size: 18px; max-width: 46ch; margin-bottom: 32px; }
 .hero-ctas { display: flex; gap: 14px; margin-bottom: 28px; flex-wrap: wrap; }
 
-/* Statuspanelens larmrad */
+/* The status panel's alarm row */
 .device .state-alert { color: var(--alert); }
 
-/* Guide-tabellens sökvägs kolumn */
+/* The guide table's path column */
 td.mono { font-family: var(--mono); font-size: 13px; color: var(--accent); }

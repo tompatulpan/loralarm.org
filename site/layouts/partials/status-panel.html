@@ -1,12 +1,12 @@
-{{- /* Statuspanel i hero-kortet.
-       Demo-läge: server-side-renderad, HELT FIKTIV data från
-       data/statusdemo.json (per språk) — påhittade enheter och värden i
-       exakt PWA:ns fleetlista-format (LED/brusstapel/lägesrad), utan
-       koppling till registret på alarms.loralarm.org och utan inloggning
-       (admin- eller testuser-token används alltså ALDRIG hit).
-       Fas 5 (se docs/homepage_overhaul_plan.md): js/status-panel.js
-       ersätter innehållet med live-data från LoRaLarm-PWA:ns API om det
-       svarar, annars står demoraderna kvar. */ -}}
+{{- /* Status panel in the hero card.
+       Demo mode: server-side rendered, COMPLETELY FICTIONAL data from
+       data/statusdemo.json (per language) — invented devices and values in
+       exactly the PWA's fleet list format (LED/signal bars/state row), with no
+       connection to the registry on alarms.loralarm.org and no login
+       (admin or test-user tokens are therefore NEVER used here).
+       Phase 5 (see docs/homepage_overhaul_plan.md): js/status-panel.js
+       replaces the content with live data from the LoRaLarm PWA's API if it
+       answers, otherwise the demo rows remain. */ -}}
 {{ $demo := index hugo.Data.statusdemo .Site.Language.Lang }}
 <div class="panel" id="status-panel">
   <div class="panel-head">
