@@ -1,43 +1,84 @@
 # rui3_sensor2 — modular LoRaLarm RUI3 firmware
 
 Second-generation RUI3 firmware for **RAK3172** (STM32WLE5) and **RAK4631-R** (nRF52840) with
-WisBlock sensors RAK1901/1902/1903/1904/1906 and a switch input. It is a **drop-in replacement for
-[`../rui3_sensor`](../rui3_sensor)** (v33): same LoRaWAN behaviour, same Cayenne LPP channel map, same
-AT commands, same downlinks, so the server and codecs need no change. The old firmware stays as the
-reference until this one has run in the field.
+WisBlock sensors RAK1901/1902/1903/1904/1906 and a switch input. It is wire-compatible with the
+legacy `rui3_sensor` v33 — same LoRaWAN behaviour, Cayenne LPP channel map, AT commands and
+downlinks — so the server and codecs need no change.
 
 What changed is the structure: the 1,100-line `.ino` is split into modules with one job each, the
 decision logic is pure and unit-tested on the host, and adding a sensor is one table row.
 
-For the payload channel table, hardware list, battery-sensing modes and power notes see the
-[`rui3_sensor` README](../rui3_sensor/README.md); everything there still applies. What you have to
-provision on a new node is listed under [Provisioning with AT commands](#provisioning-with-at-commands).
+This README is self-contained: hardware, payload channels and downlinks are under
+[Hardware and payload](#hardware-and-payload), the per-node settings under [Settings](#settings)
+and [Provisioning with AT commands](#provisioning-with-at-commands).
 
 ## Getting started
 
-1. **Pick the hardware.** A RAK3172 (STM32WLE5) or RAK4631-R (nRF52840) core module and the WisBlock sensors
-   you want to report (RAK1901, RAK1902, RAK1903, RAK1904, RAK1906), on a RAK19003 or RAK19007 base board with
-   an optional switch on `WB_IO1`. The RAK1904 belongs in **Slot D**, and `ACC_INT_PIN` in `config.h` must
-   match the slot you actually use.
+1. **Pick the hardware** — cores, sensors and base boards are listed under
+   [Hardware and payload](#hardware-and-payload). Mind the RAK1904 slot: `ACC_INT_PIN` in `config.h`
+   must match the slot you actually use.
 2. **Build and flash** — the FQBNs, region flags and libraries are in [Build](#build). Open
    `devices/rui3_sensor2` itself as the workspace folder, otherwise the board options are not picked up.
 3. **Provision the node** — six AT commands over USB serial or WisToolBox, listed under
    [Provisioning with AT commands](#provisioning-with-at-commands). Nothing works before them: an all-zero
    AppEUI or AppKey skips the join, and `ATC+SENDINT=0` (the default) means the node never transmits at all.
+   On a RAK3172, set `ATC+BATMODE` to match your carrier board ([Settings](#settings)).
 4. **Watch the first boot.** The log must reach `OTAA credentials verified`, `Join started — retry every
    255 s`, `joined!`, `Link policy: ADR=on, TXP=0 (~16 dBm EIRP)` and a first heartbeat ending in
    `Transmission successful - ready for sleep`. Every other path — no gateway, no coverage, a stale session —
    is in the table under [Connection supervision](#connection-supervision).
 5. **Confirm on the server.** Frames arrive every `SENDINT` seconds, the version byte on ch 7 reads `103`
-   (this firmware line), and the battery voltage on ch 1 matches a multimeter. If ch 1 is off, the divider
-   calibration is described in [Build](#build).
+   (this firmware line), and the battery voltage on ch 1 matches a multimeter. If ch 1 is off in LDO mode,
+   the divider calibration is described in [Settings](#settings).
+
+## Settings
+
+The first five rows are what you set per node; everything below them is written by the firmware on
+every boot or fixed in `config.h`.
+
+| Setting | Value | Notes |
+|---|---|---|
+| `AT+NWM` | `1` (LoRaWAN) | the firmware never writes it, so a module left in P2P stays in P2P |
+| `AT+DEVEUI`, `AT+APPEUI`, `AT+APPKEY` | per device | an all-zero AppEUI or AppKey skips the join |
+| `ATC+SENDINT` | `300` s | `0` = no uplinks at all; the 60 s battery supervision keeps running |
+| `ATC+BATMODE` | `0` or `1` | RAK3172 only, must match the carrier board — see below |
+| `ATC+BATCRIT` | `2500` (RAK3172) / `2800` (RAK4631-R) | the platform default is already correct |
+| join mode / region / class | OTAA / EU868 / A | firmware, every boot |
+| ADR / TXP | on / 0 (+16 dBm EIRP) | firmware, after join and before each uplink |
+| join DR / attempts | DR3, 255 × 255 s (~18 h) | `JOIN_DR`, `JOIN_MAX_ATTEMPTS` in `config.h` |
+| rejoin retry / link check | 1 h tick × 24 = daily | `config.h` |
+| switch input | off | `SWITCH_ENABLED` in `config.h`, build-time |
+
+`ATC+MININT` is stored but read by no code path (v33 compatibility). `ATC+STATUS?` prints everything
+in this table except it, so that is the command to run when a node behaves differently than expected.
+
+**Battery mode (RAK3172 only).** `ATC+BATMODE` declares how the cell is wired. The RAK4631-R ignores
+it and always reads the cell through the fixed `WB_A0` divider.
+
+- `0` — cell on VDD, no regulator. The firmware measures VDDA through the internal Vrefint bandgap,
+  and VDDA *is* the cell voltage (±0.1 V, plus the `BATT_CAL_GAIN` / `BATT_CAL_OFFSET` correction in
+  `platform_stm32.cpp`).
+- `1` — cell behind an LDO. VDDA is then the regulator output and says nothing about the cell, so the
+  carrier must feed the cell through a high-impedance divider (≥ 10 MΩ total, 100 nF at the pin, ~0.4 µA
+  at 4 V) to `BATT_SENSE_PIN` (`config.h`, default `WB_A0`), and `BATT_SENSE_DIVIDER` in
+  `platform_stm32.cpp` must be calibrated against a multimeter: `new = current * multimeter_V / code_V`.
+
+Two traps: an LDO board left in mode `0` reports the regulator output until the cell dies, and an
+uncalibrated or unwired divider in mode `1` reads low, so the latch trips and TX stays suppressed (no
+alarm uplink) until a calibrated build is flashed. The boot guard runs before the settings are loaded
+and always measures mode `0`, so on an LDO board a dead cell is caught by the first heartbeat and the
+runtime latch, not at boot.
+
+**`ATC+BATCRIT` is per platform, not per mode** — 2500 mV on a RAK3172 in both modes. 2800 mV is
+accepted by the command there but migrated back to 2500 at the next boot (it latched healthy 3 V cells
+on the ±0.1 V Vrefint measurement); a value between 2501 and 4200 mV is kept if you want a higher
+cut-off. On the RAK4631-R, 2800 mV is the minimum and the default and 2500 is rejected: the divider
+reads true cell voltage, and 2.8 V is a deeply discharged LiPo.
 
 ## Provisioning with AT commands
 
-Join mode (OTAA), region (EU868), Class A and the link policy (ADR on, TXP 0) are written by the
-firmware on every boot, and `lorawan_enforce_link_policy()` restores them before each uplink if
-anything changed them, so none of that is worth provisioning. What you do have to set, once per node,
-over USB serial or with WisToolBox over BLE:
+Once per node, over USB serial or WisToolBox over BLE — the values are the ones in
+[Settings](#settings):
 
 ```
 AT+NWM=1                        # network mode: 1 = LoRaWAN (the module default)
@@ -47,13 +88,6 @@ AT+APPKEY=2B7E151628AED2A6ABF7158809CF4F3C
 ATC+SENDINT=300                 # heartbeat interval in seconds, 0 = no uplinks at all
 ATZ                             # reboot so the join runs with the new keys
 ```
-
-| Command | Why it is needed |
-|---|---|
-| `AT+NWM=1` | `lorawan_setup()` takes the join path only when the network mode is 1; in P2P it registers the P2P callbacks and the node sends P2P frames instead. The firmware never sets it, so a module that was switched to P2P stays there |
-| `AT+DEVEUI` | RUI3 derives a default from the MCU's unique ID; set it explicitly so the node matches its server entry |
-| `AT+APPEUI`, `AT+APPKEY` | `otaa_credentials_ok()` skips the join while either is all-zero (`ERROR: AppEUI is all-zeros — not provisioned!`) |
-| `ATC+SENDINT` | Default `0` disables telemetry: `heartbeat_run()` returns before the sensors are woken, so a frame is never built. The 60 s battery supervision keeps running |
 
 **The prefix matters.** `AT+...` are the native RUI3 commands. The application's own commands
 (`SENDINT`, `MININT`, `BATCRIT`, `BATMODE`, `STATUS`) go through `api.system.atMode.add()` and exist
@@ -78,19 +112,60 @@ A cold boot logs `OTAA credentials verified`, then the join (`Join started — r
 `Send interval found 300000`. `OTAA credentials missing` means an all-zero AppEUI or AppKey and no join
 will happen; a restored session logs `Already joined (cached session) — skipping join setup`.
 
-Not needed, or already correct by default:
-
-- `ATC+BATCRIT` — the platform defaults are the recommended values (2800 mV on RAK4631-R, true VBAT via
-  `WB_A0`; 2500 mV on RAK3172). See the battery notes under Build.
-- `ATC+BATMODE` — RAK3172 LDO boards only; ignored on RAK4631-R, which always reads its fixed divider.
-- `ATC+MININT` — accepted and stored, but no code path reads it (kept for v33 compatibility).
-- `AT+CFM` / `AT+RETY` — unconfirmed uplinks are what the firmware expects; the daily link check sends
-  its own confirmed frame (`LINK_CHECK_RETRIES`).
-- `AT+NJM`, `AT+BAND`, `AT+CLASS` — overwritten on every boot. `AT+ADR`, `AT+TXP`, `AT+DR` — reverted
-  before the next uplink.
+`AT+CFM` / `AT+RETY` need no setting: uplinks are unconfirmed, and the daily link check sends its own
+confirmed frame (`LINK_CHECK_RETRIES`).
 
 The keys live in the module's own flash; erasing it (BSP switch, full-chip flash, the RAK4631 → RAK4631-R
 conversion) takes all four settings with it, so re-enter them afterwards.
+
+## Hardware and payload
+
+| Module | Function | Notes |
+|---|---|---|
+| RAK3172 | STM32WLE5 core | battery mode set with `ATC+BATMODE` |
+| RAK4631-R | nRF52840 core | always reads the cell through the `WB_A0` divider |
+| RAK1901 | temperature, humidity (SHTC3) | any I²C slot |
+| RAK1902 | pressure (LPS35HW) | any I²C slot |
+| RAK1903 | light (OPT3001) | any I²C slot |
+| RAK1904 | accelerometer / motion (LIS3DH) | **Slot D**: INT1 routes to `WB_IO5`, and `ACC_INT_PIN` in `config.h` must match the slot you use |
+| RAK1906 | temperature, humidity, pressure, gas (BME680) | any I²C slot; its readings replace RAK1901/1902 on the same channels |
+| RAK19003 / RAK19007 | base board | switch input on `WB_IO1`, `WB_A0` divider fitted |
+
+Sensors are detected over I²C at boot, so only fitted sensors report. The switch input uses the
+internal pull-up (~75 µA while closed); an external 1 MΩ pull-up avoids that draw.
+
+### Payload channels (Cayenne LPP)
+
+| Ch | Type | Content |
+|---|---|---|
+| 1 | Voltage | battery voltage |
+| 2 | Temperature | RAK1901 or RAK1906 |
+| 3 | Relative humidity | RAK1901 or RAK1906 |
+| 4 | Barometric pressure | RAK1902 or RAK1906 |
+| 5 | Luminosity | RAK1903 |
+| 6 | Accelerometer | X/Y/Z in g, RAK1904 |
+| 7 | Digital input | firmware version byte (103) |
+| 8–10 | Digital input | ACC threshold, duration, ODR index |
+| 11 | Digital output | switch state (1 = HIGH) |
+| 12 | Digital output | motion alert (1) |
+| 13 | Digital input | low-battery latch (1 = latched) |
+| 14 | VOC index | RAK1906 gas resistance in kΩ |
+
+A heartbeat carries ch 1, 7–10 and 13, ch 11 when the switch input is enabled, and the channels of
+every fitted sensor. A motion alert carries ch 12, 6, 2/3, 1 and 13; a switch event carries ch 11, 1
+and 13. Channels are appended most-important-first and the tail is trimmed at a low data rate — see
+[Payload budget](#payload-budget-dr-dependent-frame-limit).
+
+### Downlinks
+
+Three ASCII digits on one port, e.g. `"016"`. Applied at the next heartbeat and saved to flash;
+anything else is logged and ignored.
+
+| fPort | Parameter | Range |
+|---|---|---|
+| 5 | ACC interrupt threshold | 1–127 |
+| 6 | ACC ODR frequency index | 1–7 |
+| 7 | ACC interrupt duration | 0–127 |
 
 ## Module map
 
@@ -118,28 +193,15 @@ conversion) takes all four settings with it, so re-enter them afterwards.
 
 No change is needed in `sensor_handler`, `setup()` or the alert path.
 
-## Behaviour notes (differences from v33)
-
-- **Version byte is 103** (`FW_VERSION_BYTE`), so a node on this line is distinguishable on ch 7.
-- **Downlink range check fixed.** v33 computed the 3-digit value in a `uint8_t`, so `300` wrapped to
-  `44` and was accepted on port 5. It is now validated as a real number and rejected.
-- Motion alerts carry live X/Y/Z and temp/humidity: from the RAK1901 if present, otherwise from the
-  RAK1906 via a quick heater-off reading (`read_rak1906_fast`, ch 2/3 only — no pressure or gas, to
-  keep the alert fast). v33 only did this for the RAK1901. `heartbeat_busy` still defers an alert
-  that fires mid-heartbeat.
-- Everything else — join/ADR/TXP handling, battery latch and hysteresis, boot guard, caching of the
-  session, BLE re-arm on nRF52 — is a straight port.
-
 ## Payload budget (DR-dependent frame limit)
 
 The LoRaWAN limit an uplink must obey is the *current data rate's* FRMPayload budget (EU868:
 43 usable bytes at DR0–DR2, 107 at DR3–DR5 — see `payload_budget.h`, which refuses to compile
 for any other region). The wire budget, not the code, decides what fits: a fully populated
 board (RAK1906 + RAK1903 + RAK1904 + switch + deferred motion in the same heartbeat) builds a
-**52-byte** frame, which v33 could only have dropped at DR0–DR2 — and at the shipped fixed
-DR3 it always fits, which made the gap invisible.
+**52-byte** frame, which is over the 43-byte budget at DR0–DR2.
 
-Every frame (heartbeat, motion alert, switch event) now works the same way:
+Every frame (heartbeat, motion alert, switch event) works the same way:
 
 1. `reset()` then `uplink_arm_frame_budget()`: `WisCayenne::setMaxSize()` shrinks the usable
    buffer to the FRMPayload budget of the DR the frame will use (the full 255-byte buffer in P2P).
@@ -160,15 +222,16 @@ frames. The wire format of a DR3 frame is unchanged — the server and codecs ne
 
 ## Connection supervision
 
-Radio settings are fixed after every join: +16 dBm (TXP 0), ADR off, DR3 (`POST_JOIN_*` in `config.h`;
-`lorawan_enforce_link_policy()` restores them before each uplink if anything changed them). Two jobs run
-on one periodic tick (`RAK_TIMER_4`, `REJOIN_CHECK_INTERVAL_MS`; production 1 h, test 1 min):
+Radio settings are fixed after every join: +16 dBm (TXP 0) with ADR on, which leaves the DR to the
+network — the join itself starts at DR3 (`POST_JOIN_*` in `config.h`;
+`lorawan_enforce_link_policy()` restores ADR and TXP before each uplink if anything changed them).
+Two jobs run on one periodic tick (`RAK_TIMER_4`, `REJOIN_CHECK_INTERVAL_MS`; production 1 h, test 1 min):
 
 ```mermaid
 flowchart TD
     B[Boot] --> G[battery boot guard] --> S["lorawan_setup:<br/>OTAA, EU868, class A,<br/>credentials check, start tick"]
     S --> J{Stack joined?}
-    J -- no --> I["Initial join series<br/>TXP 0, ADR off, DR3<br/>255 attempts x 255 s, ~18 h"]
+    J -- no --> I["Initial join series<br/>TXP 0, ADR on, DR3<br/>255 attempts x 255 s, ~18 h"]
     J -- yes --> OK
     I -- JOINED --> OK["JOINED: link policy applied,<br/>heartbeat timer + first uplink"]
     I -- gives up --> UJ
@@ -226,20 +289,6 @@ Libraries: CayenneLPP, RAKwireless RAK1901 SHTC3, LPS35HW, ClosedCube OPT3001, A
 Adafruit BME680 (+ BusIO, Unified Sensor).
 
 Verify `ACC_INT_PIN` matches your base board slot.
-
-**Battery sensing.** RAK4631 always measures the cell through the `WB_A0` divider.
-RAK3172 ships in two layouts, selected per device with `ATC+BATMODE`:
-
-- `ATC+BATMODE=0` (default): cell feeds VDD directly — VDDA via the internal Vrefint reference.
-- `ATC+BATMODE=1`: cell behind an LDO — wire a high-impedance divider (>= 10 MOhm total,
-  100 nF at the pin) from the cell to `BATT_SENSE_PIN` (`config.h`, default `WB_A0`, set to
-  match the carrier wiring) and calibrate `BATT_SENSE_DIVIDER` (`platform_stm32.cpp`) against
-  a multimeter: `new = current * multimeter_V / code_V`. The ratio is compile-time, so an
-  uncalibrated build reads low: the low-battery latch trips and TX is suppressed (no alarm
-  uplink) until you flash a calibrated build. An unwired or shorted pin latches too. The boot
-  guard always measures Mode 0, so a dead cell on an LDO board is only caught by the first
-  heartbeat. Never run a battery-powered LDO board on Mode 0: it would report the regulator
-  output until the cell dies.
 
 **Only enable the region you use.** With every LoRaWAN region compiled in (the BSP default), the
 RAK3172 image overflows flash by about 19 KB (`region 'ROM' overflowed`). Both `sketch.yaml` and
