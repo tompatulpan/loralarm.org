@@ -2,7 +2,31 @@
 
 ## [Unreleased]
 
-Nothing yet.
+### Documentation — nRF52840 sleep-current notes corrected, no code change
+
+`platform.h` and `platform_nrf52.cpp` blamed an "enabled-idle SAADC, ~50 uA,
+unavoidable" for the RAK4631-R sleep current. That is not true on RUI3 BSP 4.3.0:
+`analogRead()` -> `udrv_adc_read()` -> `uhal_adc_read()` calls
+`nrf_drv_saadc_uninit()` (-> `nrf_saadc_disable()`) after **every** conversion, and
+`api.system.bat.get()` takes the same path, so the SAADC is off during sleep and
+there is no floor to clear. `platform_pre_sleep()` stays a no-op for the right
+reason now.
+
+- Also corrected: the comment claiming `platform_pre_sleep()` is "a no-op on both
+  MCUs" (wrong since v101 — the STM32 implementation clears ADC ADEN), and the
+  stale `~425 uA` / `~45 uA` / `~35 uA` / `~25 uA` figures, which were not
+  consistently measured and disagreed with each other.
+- What replaced them is the mechanism and a procedure: advertising runs at
+  `APP_ADV_INTERVAL` = 100 ms and is the expensive state; an idle SoftDevice is a
+  few uA and can never be switched off (`uhal_stop_ble()` only stops advertising),
+  which is the structural difference to a non-Bluetooth Arduino sketch on the same
+  board. Measure joined, > 60 s after boot and after the last uplink, with a scope
+  or PPK2 — advertising shows as periodic spikes, not a flat offset; the 255 s
+  rejoin retry of an unjoined node inflates the average.
+- The GPIOTE suspicion is settled in the same comment block: RUI3's GPIO suspend
+  reconfigures no pin in this BSP (`nrf_gpio_cfg_default()` is commented out), so
+  the RAK1904 interrupt pin needs no parking on nRF52840, unlike STM32WLE5 where
+  `INPUT_PULLDOWN` parking is required.
 
 ## [v103] — Heartbeats follow `ATC+SENDINT` on RAK4631-R
 

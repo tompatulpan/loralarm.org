@@ -33,8 +33,8 @@ void platform_init(void);
  *   boards where an LDO sits between the cell and the module. The GPIO read
  *   leaves ADC ADEN set; platform_pre_sleep() clears it before sleep entry.
  * nRF52840 (always divider): SAADC + WB_A0 voltage divider -> true VBAT.
- *   The SAADC is left enabled-idle after the read; see platform_nrf52.cpp for why it is
- *   not disabled by direct register writes (nrfx driver state corruption).
+ *   The RUI3 ADC driver disables the SAADC after every conversion, so the read
+ *   leaves nothing enabled behind; see platform_nrf52.cpp.
  *
  * @return Battery voltage in V, or 0.0 if ADC read failed / monitoring disabled.
  */
@@ -43,19 +43,22 @@ float platform_battery_get(void);
 /**
  * @brief Prepare for MCU sleep — call from loop() before api.system.sleep.all().
  *
- * Currently a no-op on both MCUs. On nRF52840 it deliberately does NOT write
- * NRF_SAADC->ENABLE: direct register writes are unsafe while the nrfx_saadc driver is
- * initialised (see platform_nrf52.cpp). Kept as the single hook for per-MCU sleep prep.
+ * Single per-MCU sleep hook. STM32WLE5 clears ADC ADEN (the Mode B divider read
+ * leaves it set and Stop 2 is blocked while it is). nRF52840: no-op — the RUI3
+ * ADC driver has already disabled the SAADC, and this BSP reconfigures no GPIO
+ * on sleep entry.
  */
 void platform_pre_sleep(void);
 
 /**
  * @brief Start BLE advertising — call from setup() after api.system.lpm.set(1).
  *
- * nRF52840: calls api.ble.advertise.start(30). Without this the nRF52840 SoftDevice
- *           stays half-initialised and draws ~440 uA continuously. The RUI3 build
- *           stops advertising internally after 30 s; sleep current drops to ~25 uA
- *           after the window expires. Measure sleep current AFTER 30 s.
+ * nRF52840: calls api.ble.advertise.start(30). Without it the SoftDevice is left
+ *           half-initialised (~440 uA). The RUI3 timeout ends advertising after
+ *           30 s; advertising itself (100 ms interval) is the expensive state,
+ *           while the idle SoftDevice — which can never be switched off, see
+ *           platform_nrf52.cpp — costs only a few uA. Measure sleep current
+ *           after the window and after the last uplink.
  * STM32WLE5: no-op (no BLE hardware).
  */
 void platform_ble_start(void);

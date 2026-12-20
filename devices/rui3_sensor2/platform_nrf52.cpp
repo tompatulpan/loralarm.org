@@ -12,19 +12,30 @@
  *   reference offset (empirically calibrated; see constant comment below).
  *
  * Power:
- *   analogRead() on nRF52840 leaves SAADC ENABLE=1. Unlike STM32WLE5, this
- *   does not block sleep entry, but an enabled-idle SAADC draws ~50 uA during
- *   System ON sleep. Neither platform_battery_get() nor platform_pre_sleep() disables
- *   it: direct register writes corrupt the nrfx_saadc driver state (see the NOTE
- *   below), so that current is the floor given the RUI3 stack's own SAADC use.
+ *   The SAADC is NOT left enabled. analogRead() goes through udrv_adc_read() ->
+ *   uhal_adc_read(), which calls nrf_drv_saadc_uninit() -> nrf_saadc_disable()
+ *   after every single conversion (rak_rui/nrf52 core,
+ *   component/core/mcu/nrf52840/uhal/uhal_adc.c), and api.system.bat.get()
+ *   takes the same path. There is no ADC-idle floor to clear, so
+ *   platform_pre_sleep() has nothing to do here. Read-only check when chasing
+ *   sleep current: NRF_SAADC->ENABLE is 0 before sleep entry.
  *
  * BLE:
- *   api.ble.advertise.start(30) is required to complete the nRF52840 SoftDevice
- *   init cycle. Without it the SoftDevice stays half-initialised and draws
- *   ~440 uA continuously. api.ble.advertise.stop() is broken in the current
- *   RUI3 build (calling it causes the same ~440 uA state). The 30 s RUI3
- *   internal timeout stops advertising cleanly. Sleep current is ~45 uA during
- *   the 30 s BLE window; measure AFTER it expires.
+ *   This image is a BLE product runtime: the SoftDevice is enabled at boot and
+ *   never disabled again. uhal_stop_ble() (uhal_ble.c) only stops advertising
+ *   and disconnects — it does not turn the stack off — so api.ble.stop() and
+ *   api.ble.advertise.stop() leave the SoftDevice running. That, not the
+ *   application, is the structural difference to a non-Bluetooth Arduino
+ *   sketch, which runs without a SoftDevice at all.
+ *   platform_ble_start() advertises for 30 s at boot: without it the stack is
+ *   left half-initialised (~440 uA), and api.ble.advertise.stop() is broken in
+ *   this build (it lands in the same state), so the RUI3 timeout is what ends
+ *   the window. Advertising runs at APP_ADV_INTERVAL = 100 ms and is the
+ *   expensive state; an idle SoftDevice costs only a few uA. platform_ble_rearm()
+ *   bounds the timeout-less restart the stack does after every TX to 1 s.
+ *   Measure with a scope or PPK2 — advertising shows as periodic spikes, not as
+ *   a flat offset — while joined, more than 60 s after boot and after the last
+ *   uplink (the 255 s rejoin retry of an unjoined node inflates the average).
  */
 
 // Guard on the CMSIS device define set by the nRF52840 board package.
@@ -55,13 +66,14 @@ static const uint8_t BATTERY_SAMPLES = 5;
 // Boot-time battery critical threshold (mV). 2.8 V = deeply discharged LiPo.
 static const uint16_t BATT_CRITICAL_MV = 2800;
 
-// NOTE: We do NOT write NRF_SAADC->ENABLE directly. The nRF52 BSP uses the
-// nrfx_saadc driver internally; bypassing it with a direct register write
-// corrupts nrfx's internal state. On the next SAADC use (e.g. the RUI3 stack's
-// internal api.system.bat.get() for ADR battery reporting), nrfx detects the
-// hardware/driver state mismatch and faults → SoftDevice error handler → 430µA
-// spin. The ~50µA SAADC-idle sleep current is the unavoidable floor given
-// the RUI3 stack's use of SAADC.
+// Sleep-current notes for this platform (RAK4631-R, RUI3 BSP 4.3.0):
+//   - The RUI3 ADC driver disables the SAADC after every read, so nothing here
+//     writes NRF_SAADC->ENABLE: it would be redundant at best and trips the
+//     driver's state machine at worst.
+//   - uhal_gpio_suspend() reconfigures no pin in this BSP (its
+//     nrf_gpio_cfg_default() call is commented out), so floating WisBlock lines
+//     need no parking here — unlike STM32WLE5, which needs the INPUT_PULLDOWN
+//     parking in platform_stm32.cpp.
 
 // ── API implementation ────────────────────────────────────────────────────────
 
@@ -131,25 +143,27 @@ float platform_battery_get(void)
 
 void platform_pre_sleep(void)
 {
-    // No-op on nRF52840. Direct NRF_SAADC register writes are unsafe while
-    // the nrfx_saadc driver is initialised — see note above.
+    // No-op on nRF52840: the RUI3 ADC driver has already disabled the SAADC
+    // after the last read, and this BSP reconfigures no GPIO on sleep entry.
+    // Kept as the single per-MCU sleep hook (STM32WLE5 clears ADC ADEN here).
 }
 
 void platform_ble_start(void)
 {
     // Required: completing the SoftDevice init cycle. Without this call the
-    // nRF52840 draws ~440 uA continuously. Do NOT call advertise.stop() —
-    // it is broken in the current RUI3 build. The 30 s RUI3 internal timeout
-    // stops advertising cleanly (~45 uA during the window).
+    // nRF52840 draws ~440 uA continuously. Do NOT call advertise.stop() — it is
+    // broken in the current RUI3 build. The RUI3 timeout ends the window after
+    // 30 s; advertising (100 ms interval) is the costly part, not idleness.
     api.ble.advertise.start(30);
 }
 
 void platform_ble_rearm(void)
 {
-    // After each LoRaWAN TX, the RUI3 stack restarts BLE advertising without a
-    // timeout, causing ~425 uA indefinitely. Re-arm with a 1 s timeout so the
-    // SoftDevice stops advertising after 1 s and returns to ~35 uA sleep.
-    // 1 s at ~70 uA is negligible for battery life.
+    // After each LoRaWAN TX the stack restarts advertising without a timeout
+    // (uhal_advertising_start(0) sets always_advertise = 1 and re-arms on every
+    // ADV_SET_TERMINATED), which leaves the ~440 uA advertise state running.
+    // Re-arm with a 1 s auto-stop instead. One second of advertising per uplink
+    // is negligible for battery life.
     api.ble.advertise.start(1);
 }
 
