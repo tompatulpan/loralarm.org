@@ -18,7 +18,7 @@ LoRa-enhet → gateway → ChirpStack → Mosquitto → loralarm-tjänsten → m
 | [ntfy](https://ntfy.sh/) | Pushnotiser till Android och dator |
 | [Pushover](https://pushover.net/) | Pushnotiser till iPhone – proprietär programvara (ntfy på iOS går via ntfy.sh och kan vara mindre pålitlig) |
 
-Allt installeras på samma maskin. Vill du inte drifta egen nätverksserver går det att använda [The Things Stack](https://www.thethingsnetwork.org/) i stället för steg 2–4.
+Allt installeras på samma maskin. Vill du inte drifta egen nätverksserver går det att använda [The Things Stack](https://www.thethingsnetwork.org/) i stället för steg 2–4. Hostad ChirpStack är ett tredje alternativ: leverantörer som [ChirpCloud](https://chirpcloud.co.uk/) driver managed ChirpStack v4 med MQTT-integration, så steg 2–4 flyttar till leverantören och loralarm-tjänsten (steg 5) prenumererar på deras MQTT-flöde från din egen maskin. Kontrollera att abonnemanget inkluderar MQTT-åtkomst med JSON-payload och tillåter downlinks.
 
 Den här guiden är under arbete och inte en komplett härdad installation – se säkerhetsnoteringarna nedan som allmänna utgångspunkter, inte en färdig checklista.
 
