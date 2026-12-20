@@ -1,13 +1,14 @@
-# loralarm.org Project
+# rui3_sensor (v33) — LEGACY, do not use for new nodes
 
-Welcome to the **loralarm.org** project!  
+> [!CAUTION]
+> **This firmware is legacy and is no longer developed. Do not flash it on new nodes.**
+> The current firmware is [`../rui3_sensor2/`](../rui3_sensor2/): same LoRaWAN behaviour, same Cayenne
+> LPP channel map, same AT commands and same downlinks, so the server and codecs need no change.
+> This page is kept only for nodes already running v33 in the field, and it is **not maintained** —
+> where it disagrees with the `rui3_sensor2` README, the `rui3_sensor2` README is right.
+
 Firmware for LoRaWAN sensor/alarm nodes based on the RAKWireless RAK3172 (STM32WLE5) module and WisBlock ecosystem.
-
-> **Legacy — superseded.** This is the v33 firmware. The current one is
-> [`../rui3_sensor2/`](../rui3_sensor2/): a modular rewrite with the same LoRaWAN behaviour, the same Cayenne
-> LPP channel map, the same AT commands and the same downlinks, so nothing on the server side changes.
-> v33 is no longer developed and is kept only as the reference for the hardware, wiring, payload channels
-> and battery sensing documented below. Use `rui3_sensor2` for new nodes.
+Last release is v33, reported as version byte `33` on channel 7.
 
 ---
 
@@ -43,7 +44,7 @@ Firmware for LoRaWAN sensor/alarm nodes based on the RAKWireless RAK3172 (STM32W
 ## Features
 
 - LoRaWAN OTAA
-- Deep sleep between events (~24 µA idle on RAK3172; ~40 µA on RAK4631-R due to RUI3/SoftDevice overhead)
+- Deep sleep between events (no current figures quoted: they were never measured consistently — measure your own board)
 - Immediate uplink on switch open/close and motion alert
 - Periodic heartbeat uplink (configurable interval via AT command)
 - Switch state always included in every heartbeat
@@ -61,18 +62,18 @@ Firmware for LoRaWAN sensor/alarm nodes based on the RAKWireless RAK3172 (STM32W
 |---|---|---|---|
 | 1 | Voltage | Battery voltage | Adjustable interval |
 | 2 | Temperature | Temperature (°C) — RAK1901 or RAK1906 | Every heartbeat |
-| 3 | Humidity | Relative humidity (%) — RAK1901 or RAK1906 | Every heartbeat |
+| 3 | Relative Humidity | Relative humidity (%) — RAK1901 or RAK1906 | Every heartbeat |
 | 4 | Barometric Pressure | Pressure (hPa) — RAK1902 or RAK1906 | Every heartbeat |
 | 5 | Luminosity | Light (lux) — RAK1903 | Every heartbeat |
 | 6 | Accelerometer | X / Y / Z (g) — RAK1904 | Every heartbeat |
-| 7 | Digital Input | Firmware version byte |
+| 7 | Digital Input | Firmware version byte (33) |
 | 8 | Digital Input | ACC interrupt threshold | Same as above |
 | 9 | Digital Input | ACC interrupt duration | Same as above |
 | 10 | Digital Input | ACC ODR frequency index | Same as above |
-| 11 | Digital Input | Switch state (0x01 = open, 0x00 = closed) | Every heartbeat + immediately on change |
-| 12 | Digital Input | Motion alert flag (0x01) | Immediately on motion; deferred to next heartbeat if radio busy |
-| 13 | Digital Input | Low-battery shutdown flag (0x01) | Reserved — not transmitted since v30 |
-| 14 | Digital Input | Gas resistance (kΩ) — RAK1906 | Every heartbeat |
+| 11 | Digital Output | Switch state (0x01 = open, 0x00 = closed) | Every heartbeat + immediately on change |
+| 12 | Digital Output | Motion alert flag (0x01) | Immediately on motion; deferred to next heartbeat if radio busy |
+| 13 | Digital Input | Low-battery latch flag (0x01 = latched) | Every heartbeat and every motion frame |
+| 14 | VOC index | Gas resistance (kΩ) — RAK1906 | Every heartbeat |
 
 ---
 
@@ -132,12 +133,12 @@ Config is applied on the next heartbeat tick and saved to flash.
 Mode A (STM32WLE5) applies a board-level correction after the Vrefint formula:
 
 ```
-reported = (vdda_raw × BATT_MODE_A_CAL_GAIN) + BATT_MODE_A_CAL_OFFSET
+reported = (vdda_raw × BATT_CAL_GAIN) + BATT_CAL_OFFSET
 ```
 
-Defaults `gain=1.102`, `offset=0.022` — calibrated on RAK19009. Adjust in `app.h` if your board reads differently.
+Defaults `gain=1.102`, `offset=0.022` — calibrated on RAK19009. Adjust in `platform_stm32.cpp` if your board reads differently.
 
-Mode B (nRF52840) uses a fixed divider ratio. Default `BAT_ADC_DIVIDER = 0.587` for RAK4631-R + RAK19003.
+Mode B (nRF52840) uses a fixed divider ratio. Default `BAT_ADC_DIVIDER = 0.587` in `platform_nrf52.cpp` for RAK4631-R + RAK19003.
 
 To recalibrate: `new_divider = current_divider × (reported_V / actual_V)`
 
@@ -250,15 +251,19 @@ Every `send_interval` seconds:
 
 ## Getting Started
 
+> [!WARNING]
+> This section builds the **legacy** firmware. Follow it only to re-flash or re-provision a node that
+> already runs v33. For anything new, use [`../rui3_sensor2/`](../rui3_sensor2/).
+
 1. Clone this repository
 2. Open in VS Code with the Arduino extension
 3. Select your board via the RUI3 BSP:
    - **RAK3172:** `rak_rui:stm32:WisDuoRAK3172EvaluationBoard`
    - **RAK4631-R:** `rak_rui:nrf52:WisBlockRAK4631`
 4. Verify `ACC_INT_PIN` in `app.h` matches the physical slot your RAK1904 is in (default: `WB_IO5` = Slot D on RAK19003 and RAK19007)
-5. Set the battery sensing mode in `app.h` (`BATT_SENSE_MODE_A` or `BATT_SENSE_MODE_B` — see Battery Sensing Configuration below)
+5. No battery mode setting exists in v33: the RAK3172 measures VDDA via Vrefint, the RAK4631-R the `WB_A0` divider (see [Battery Sensing](#battery-sensing))
 6. Provision the LoRaWAN keys and the send interval — see [Provisioning with AT commands](#provisioning-with-at-commands) below
-7. Build and upload `loralarm_RUI3_RAK3172_sensor.ino`
+7. Build and upload `rui3_sensor.ino`
 
 ### Provisioning with AT commands
 
@@ -283,7 +288,7 @@ ATZ                             # reboot so the join runs with the new keys
 | `ATC+SENDINT` | Default `0` disables telemetry: the firmware returns before reading sensors, so the node never transmits |
 
 **The prefix matters.** `AT+...` are the native RUI3 commands. The application's own commands
-(`SENDINT`, `MININT`, `BATCRIT`, `BATMODE`, `STATUS`) are registered with `api.system.atMode.add()` and
+(`SENDINT`, `MININT`, `BATCRIT`, `STATUS`) are registered with `api.system.atMode.add()` and
 only exist with the `ATC+` prefix — `AT+SENDINT=300` fails. They also only exist after the 5 s window in
 `setup()`, so type them a few seconds after boot.
 
@@ -305,7 +310,6 @@ Not needed, or already correct by default:
 
 - `ATC+BATCRIT` — the platform defaults (2500 mV on RAK3172, 2800 mV on RAK4631-R) are the recommended
   values; change it only deliberately, see [Battery Sensing](#battery-sensing).
-- `ATC+BATMODE` — RAK3172 only; ignored on RAK4631-R, which always reads the `WB_A0` divider.
 - `ATC+MININT` — accepted and stored, but nothing reads it (kept for compatibility).
 - `AT+CFM` / `AT+RETY` — uplinks are unconfirmed by default, which is what the firmware expects.
 - `AT+NJM`, `AT+BAND`, `AT+CLASS`, `AT+ADR`, `AT+TXP`, `AT+DR` — overwritten on every boot.
@@ -335,7 +339,8 @@ Designed to work with a Node-RED backend via a LoRaWAN network server (e.g. Chir
 
 ## Contributing
 
-Contributions are welcome — open issues or pull requests for bug fixes, features, or documentation improvements.
+Not on this firmware: it is legacy and no longer developed. Changes belong in
+[`../rui3_sensor2/`](../rui3_sensor2/).
 
 ## License
 

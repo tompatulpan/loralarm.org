@@ -10,18 +10,18 @@
 
 ## What is LoRaLarm?
 
-LoRaLarm is a DIY alarm and monitoring system built on LoRaWAN sensors (RAK WisBlock hardware) that report switch state, motion, temperature, battery voltage and more over the air. Uplinks travel through a LoRa gateway to ChirpStack, where a rule-driven service evaluates every frame and pushes notifications (ntfy, Pushover) when something happens — a door opens, motion is detected, a battery runs low, notify a device goes silent. Everything is open source — the MIT license throughout, with the single vendored Milesight decoder kept under its upstream GPL-3.0 (see License below).
+LoRaLarm is a DIY alarm and monitoring system built on LoRaWAN sensors (RAK WisBlock hardware) that report switch state, motion, temperature, battery voltage and more over the air. Uplinks travel through a LoRa gateway to ChirpStack, where a rule-driven service evaluates every frame and pushes notifications (ntfy, Pushover, Web Push) when something happens — a door opens, motion is detected, a battery runs low, or a device goes silent. Everything is open source — the MIT license throughout, with the single vendored Milesight decoder kept under its upstream GPL-3.0 (see License below).
 
 Highlights:
 
-- **Battery-first firmware** — LoRaWAN OTAA, deep sleep between events (~24 µA idle on RAK3172), immediate uplink on switch change or motion, periodic heartbeats, AT-command configuration and downlink support
-- **Modular hardware** — RAK3172 (STM32WLE5) and RAK4631 (nRF52840) core modules with pluggable WisBlock sensors (temperature/humidity, pressure, light, accelerometer, BME680) and a switch/alarm input
+- **Battery-first firmware** — LoRaWAN OTAA, deep sleep between events, immediate uplink on switch change or motion, periodic heartbeats, AT-command configuration and downlink support
+- **Modular hardware** — RAK3172 (STM32WLE5) and RAK4631-R (nRF52840) core modules with pluggable WisBlock sensors (temperature/humidity, pressure, light, accelerometer, BME680) and a switch/alarm input
 - **Meshtastic-friendly test bed** — the RAK4631 is one of the most popular Meshtastic nodes out there, so chances are you already own the hardware: wiping it and flashing LoRaLarm firmware for a spin against your LoRaWAN gateway takes minutes, and going back to Meshtastic is just as easy
 - **Data-driven server core** — device families, alarm rules and field transforms are defined in JSON, not hardcoded; adding a sensor type means one file (see [examples](#no-server-code-required-some-things-json-can-do))
 - **Rule-based alarms** — temperature, battery, motion and circuit rules plus watchdog monitoring of silent devices, with per-device/family/default configuration layers
-- **Notification fan-out** — ntfy and Pushover delivery with retries, alarm time windows, per-device settings
+- **Notification fan-out** — ntfy, Pushover and Web Push delivery with retries, alarm time windows, per-device settings
 - **Event history** — every uplink and alarm transition is logged to SQLite with per-device state snapshots
-- **Downlink control** — tune accelerometer sensitivity, send intervals and device settings over the air
+- **Downlink control** — tune accelerometer threshold, sensitivity and duration over the air (fPort 5–7), applied at the next heartbeat
 
 ## No server code required — some things JSON can do
 
@@ -62,16 +62,16 @@ The door-open alarm rule itself is built into the family. So the first door need
 }
 ```
 
-Values layer **defaults < family < device**, the most specific one wins — Door2 overrides only the two settings it cares about and inherits the rest. Outside the alarm window the door alarm is still logged; it just doesn't notify in the middle of the day.
+Values layer **built-in family defaults < defaults < family < device**, the most specific one wins — Door2 overrides only the settings it cares about and inherits the rest. Outside the alarm window the door alarm is still logged but not notified; if it is still active when the window ends, it notifies then.
 
 ## Structure
 
 | Directory | Contents |
 |---|---|
 | [`site/`](site/) | Source for the [loralarm.org](https://loralarm.org) website — Hugo, auto-published on Cloudflare Pages (see [`site/README.md`](site/README.md)) |
-| [`devices/`](devices/) | LoRa client firmware: [`rui3_sensor2/`](devices/rui3_sensor2/) (current RUI3 firmware for RAK3172 and RAK4631-R, Cayenne LPP), [`rui3_sensor/`](devices/rui3_sensor/) (v33, **legacy** — superseded by `rui3_sensor2`) and [`arduino_rak4631/`](devices/arduino_rak4631/) (Arduino-based alarm node) |
+| [`devices/`](devices/) | LoRa client firmware — [overview](devices/README.md): [`rui3_sensor2/`](devices/rui3_sensor2/) (current RUI3 firmware for RAK3172 and RAK4631-R, Cayenne LPP), [`rui3_sensor/`](devices/rui3_sensor/) (v33, **legacy** — superseded by `rui3_sensor2`) and [`arduino_rak4631/`](devices/arduino_rak4631/) (older Arduino sketch) |
 | [`server/`](server/) | Server side: [`chirpstack/`](server/chirpstack/) (payload codecs, fixtures, migration spec), [`node-red/`](server/node-red/) (the original flow-based glue), [`python/`](server/python/) (the current `loralarm` service — ingest, alarm engine, notifications, downlinks) |
-| [`PWA/`](PWA/) | Design brief and mockups for the planned installable notification + fleet-status web app |
+| [`PWA/`](PWA/) | The installable notification + fleet-status web app: design docs and mockups in [`docs/`](PWA/docs/), the implemented frontend in [`web/`](PWA/web/) (served by the Python service with `--web`, Web Push included) |
 | [`docs/`](docs/) | Project-wide diagrams and documentation |
 
 ## Data flow
@@ -82,7 +82,7 @@ Values layer **defaults < family < device**, the most specific one wins — Door
 2. A **gateway** forwards them to **ChirpStack**, where the per-family payload codec decodes the frame into an `object`.
 3. ChirpStack writes the decoded fields and metadata to **InfluxDB** — visualized in **Grafana** dashboards — and publishes every uplink on MQTT (**Mosquitto**).
 4. The **loralarm Python service** (with Node-RED as the legacy parallel consumer) subscribes to that feed, evaluates alarm rules against per-device configuration, and logs events and state to **SQLite**; downlink commands go back over the same broker.
-5. Alarm transitions fan out as **push notifications** (ntfy / Pushover) to your phone — and Grafana can send its own dashboard alerts there too.
+5. Alarm transitions fan out as **push notifications** (ntfy / Pushover / Web Push) to your phone — and Grafana can send its own dashboard alerts there too.
 
 See [`server/python/ARCHITECTURE.md`](server/python/ARCHITECTURE.md) for the design of the service and [`server/chirpstack/loralarm-node-red-→-chirpstack-+-influxdb-+-python-migration-spec.md`](server/chirpstack/loralarm-node-red-%E2%86%92-chirpstack-+-influxdb-+-python-migration-spec.md) for the migration story behind it.
 
@@ -93,11 +93,11 @@ See [`server/python/ARCHITECTURE.md`](server/python/ARCHITECTURE.md) for the des
 - **Service:** Python (stdlib-only core, paho-mqtt, SQLite), rule engine driven by JSON device-family definitions
 - **Glue (legacy/parallel):** Node-RED flows
 - **Website:** Hugo on Cloudflare Pages
-- **Observability:** InfluxDB + Grafana (planned PWA for end-user status)
+- **Observability:** InfluxDB + Grafana, plus the PWA status page and Web Push (service flag `--web`)
 
 ## Getting started
 
-- **Build device firmware:** see [`devices/rui3_sensor2/`](devices/rui3_sensor2/) — the current RUI3 firmware for RAK3172 and RAK4631-R, with hardware notes, build flags, AT-command provisioning and host tests. The older [`devices/rui3_sensor/`](devices/rui3_sensor/) (v33) is **legacy**: it is no longer developed, and remains only as the reference for the hardware, wiring and payload channel map that `rui3_sensor2` reuses.
+- **Build device firmware:** see the [devices overview](devices/README.md) and [`devices/rui3_sensor2/`](devices/rui3_sensor2/) — the current RUI3 firmware for RAK3172 and RAK4631-R, with hardware notes, build flags, AT-command provisioning and host tests. The older [`devices/rui3_sensor/`](devices/rui3_sensor/) (v33) is **legacy**: no longer developed, kept only for nodes already running v33 in the field. All hardware, wiring and payload documentation for current nodes is in `rui3_sensor2`.
 - **Run the service:** see [`server/python/README.md`](server/python/README.md) — `python3 -m loralarm` subscribes to the ChirpStack MQTT feed; tests run with `python3 -m unittest discover -s tests -t .` (stdlib only).
 - **Edit the website:** run `hugo server` in `site/` — see [`site/README.md`](site/README.md) for the workflow and Cloudflare Pages build settings. Every `git push` publishes automatically.
 
