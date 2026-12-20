@@ -75,7 +75,7 @@ Få direkt tillgång till viktig information genom:
 - **Statuspanel:** Övervaka systemet i realtid via en intuitiv "dashboard". Visualisera data från olika sensorer för att få en helhetsbild av situationen.
 
 {{< gallery >}}
-![Statuspanel](/images/statuspanel01.png)
+![Statuspanel](/images/statuspanel02.png)
 ![Pushnotiser på telefon](/images/pushnotiser2.jpg)
 <!-- Commented out for now:
 ![Pushnotiser på telefon](/images/pushnotiser.png)

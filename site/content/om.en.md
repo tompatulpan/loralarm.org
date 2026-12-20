@@ -75,7 +75,7 @@ Get direct access to important information through:
 - **Status panel:** Monitor the system in real time via an intuitive "dashboard". Visualise data from different sensors to get a complete picture of the situation.
 
 {{< gallery >}}
-![Status panel](/images/statuspanel01.png)
+![Status panel](/images/statuspanel02.png)
 ![Push notifications on a phone](/images/pushnotiser2.jpg)
 <!-- Commented out for now:
 ![Push notifications on a phone](/images/pushnotiser.png)
