@@ -19,10 +19,10 @@ and [Provisioning with AT commands](#provisioning-with-at-commands).
    must match the slot you actually use.
 2. **Build and flash** — the FQBNs, region flags and libraries are in [Build](#build). Open
    `devices/rui3_sensor2` itself as the workspace folder, otherwise the board options are not picked up.
-3. **Provision the node** — six AT commands over USB serial or WisToolBox, listed under
+3. **Provision the node** — seven AT commands over USB serial or WisToolBox, listed under
    [Provisioning with AT commands](#provisioning-with-at-commands). Nothing works before them: an all-zero
-   AppEUI or AppKey skips the join, and `ATC+SENDINT=0` (the default) means the node never transmits at all.
-   On a RAK3172, set `ATC+BATMODE` to match your carrier board ([Settings](#settings)).
+   AppEUI or AppKey skips the join, `ATC+SENDINT=0` (the default) means the node never transmits at all,
+   and on a RAK3172 the wrong `ATC+BATMODE` blinds the battery supervision.
 4. **Watch the first boot.** The log must reach `OTAA credentials verified`, `Join started — retry every
    255 s`, `joined!`, `Link policy: ADR=on, TXP=0 (~16 dBm EIRP)` and a first heartbeat ending in
    `Transmission successful - ready for sleep`. Every other path — no gateway, no coverage, a stale session —
@@ -41,8 +41,8 @@ every boot or fixed in `config.h`.
 | `AT+NWM` | `1` (LoRaWAN) | the firmware never writes it, so a module left in P2P stays in P2P |
 | `AT+DEVEUI`, `AT+APPEUI`, `AT+APPKEY` | per device | an all-zero AppEUI or AppKey skips the join |
 | `ATC+SENDINT` | `300` s | `0` = no uplinks at all; the 60 s battery supervision keeps running |
-| `ATC+BATMODE` | `0` or `1` | RAK3172 only, must match the carrier board — see below |
-| `ATC+BATCRIT` | `2500` (RAK3172) / `2800` (RAK4631-R) | the platform default is already correct |
+| `ATC+BATMODE` | `0` or `1` | RAK3172 only — **set it to match the carrier**, the default `0` is wrong on an LDO board |
+| `ATC+BATCRIT` | `2500` (RAK3172) / `2800` (RAK4631-R) | leave at the platform default unless you want a different cut-off |
 | join mode / region / class | OTAA / EU868 / A | firmware, every boot |
 | ADR / TXP | on / 0 (+16 dBm EIRP) | firmware, after join and before each uplink |
 | join DR / attempts | DR3, 255 × 255 s (~18 h) | `JOIN_DR`, `JOIN_MAX_ATTEMPTS` in `config.h` |
@@ -52,8 +52,9 @@ every boot or fixed in `config.h`.
 `ATC+MININT` is stored but read by no code path (v33 compatibility). `ATC+STATUS?` prints everything
 in this table except it, so that is the command to run when a node behaves differently than expected.
 
-**Battery mode (RAK3172 only).** `ATC+BATMODE` declares how the cell is wired. The RAK4631-R ignores
-it and always reads the cell through the fixed `WB_A0` divider.
+**Battery mode (RAK3172 only).** `ATC+BATMODE` declares how the cell is wired, and it is a setting you
+must provision, not a default to leave alone: mode `0` is only correct when the cell feeds VDD
+directly. The RAK4631-R ignores it and always reads the cell through the fixed `WB_A0` divider.
 
 - `0` — cell on VDD, no regulator. The firmware measures VDDA through the internal Vrefint bandgap,
   and VDDA *is* the cell voltage (±0.1 V, plus the `BATT_CAL_GAIN` / `BATT_CAL_OFFSET` correction in
@@ -86,6 +87,10 @@ AT+DEVEUI=AC1F09FFFE0A1B2C      # must match the device entry in the network ser
 AT+APPEUI=70B3D57ED0000000      # AppEUI / JoinEUI
 AT+APPKEY=2B7E151628AED2A6ABF7158809CF4F3C
 ATC+SENDINT=300                 # heartbeat interval in seconds, 0 = no uplinks at all
+ATC+BATMODE=1                   # RAK3172 only: 0 = cell on VDD (default), 1 = cell behind an LDO.
+                                #   Set it to match the carrier — the default is wrong on an LDO board.
+#ATC+BATCRIT=2500               # optional, only to change the cut-off. Defaults are already correct:
+                                #   2500 mV on RAK3172, 2800 mV on RAK4631-R (2500 is rejected there).
 ATZ                             # reboot so the join runs with the new keys
 ```
 
@@ -104,7 +109,8 @@ Verify after the reboot:
 AT+VER            # rui3_sensor2-v103
 ATC+STATUS?       # network mode, join state, region, DevEUI, AppEUI, send time, battery threshold and mode
 ATC+SENDINT?
-ATC+BATCRIT?
+ATC+BATMODE?      # 0 = cell on VDD, 1 = cell behind an LDO — must match the carrier (RAK3172)
+ATC+BATCRIT?      # 2500 on RAK3172, 2800 on RAK4631-R
 ```
 
 A cold boot logs `OTAA credentials verified`, then the join (`Join started — retry every 255 s, up to
