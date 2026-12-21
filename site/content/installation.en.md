@@ -327,7 +327,7 @@ sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
 
 On iPhone: open the page in Safari → *Share* → *Add to Home Screen* → *Notifications* → enable push. A regular tab receives no push (iOS 16.4+).
 
-Protect the status page too: create web users (`web_users` in `devices.json`, with tokens from `LORALARM_TOKEN_*` in the env file (one variable per user, see `loralarm.env.example`)) so the fleet status requires login – otherwise anyone who can reach the port can read it. Cloudflare Access in front of the tunnel is another option.
+Protect the status page too: create web users (`web_users` in `devices.json`, with tokens from `LORALARM_WEB_TOKEN_*` in the env file (one variable per user, see `loralarm.env.example`)) so the fleet status requires login – otherwise anyone who can reach the port can read it. Cloudflare Access in front of the tunnel is another option.
 
 ## Upgrading
 

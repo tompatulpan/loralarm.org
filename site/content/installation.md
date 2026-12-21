@@ -327,7 +327,7 @@ sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
 
 På iPhone: öppna sidan i Safari → *Dela* → *Lägg till på hemskärmen* → *Notiser* → aktivera push. I en vanlig flik kommer ingen push (iOS 16.4+).
 
-Skydda statuspanelen också: skapa webbanvändare (`web_users` i `devices.json`, med token från `LORALARM_TOKEN_*` i miljöfilen (en variabel per användare, se `loralarm.env.example`)) så att statussen kräver inloggning – annars kan vem som helst som når porten läsa den. Cloudflare Access framför tunneln är ett annat alternativ.
+Skydda statuspanelen också: skapa webbanvändare (`web_users` i `devices.json`, med token från `LORALARM_WEB_TOKEN_*` i miljöfilen (en variabel per användare, se `loralarm.env.example`)) så att statussen kräver inloggning – annars kan vem som helst som når porten läsa den. Cloudflare Access framför tunneln är ett annat alternativ.
 
 ## Uppgradera
 

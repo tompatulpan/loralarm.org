@@ -81,7 +81,7 @@ sudo install -o <admin> -g loralarm -m 640 ~/devices.json \
 Notes:
 
 - Devices are keyed by devEUI under `"devices"`; layering is `defaults` < `families[profile]` < `devices[devEUI]`. A device absent from the config still works: it falls back to defaults (default ntfy topic, pushover off/on per defaults) and logs a warning reminding you to add it.
-- `web_users` entries invite-token login to the PWA; use `${LORALARM_TOKEN_<NAME>}` placeholders for the tokens.
+- `web_users` entries invite-token login to the PWA; use `${LORALARM_WEB_TOKEN_<NAME>}` placeholders for the tokens.
 - Use `${LORALARM_PUSHOVER_USER}` style placeholders for secrets; list what the file needs with:
 
 ```bash
@@ -96,7 +96,7 @@ grep -o '\${[A-Z_]*}' ~/devices.json | sort -u
 sudo bash -c 'cat > /etc/loralarm.env <<EOF
 LORALARM_PUSHOVER_USER=<pushover user key>
 LORALARM_PUSHOVER_TOKEN=<pushover app token>
-LORALARM_TOKEN_<NAME>=<web invite token>
+LORALARM_WEB_TOKEN_<NAME>=<web invite token>
 EOF'
 sudo chown root:loralarm /etc/loralarm.env
 sudo chmod 640 /etc/loralarm.env

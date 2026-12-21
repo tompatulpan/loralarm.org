@@ -423,8 +423,8 @@ admin in `devices.json`; the file is hot-reloaded, no restart:
 
 ```json
 "web_users": [
-  {"name": "alice",  "token": "${LORALARM_TOKEN_ALICE}",  "role": "admin"},
-  {"name": "bob", "token": "${LORALARM_TOKEN_BOB}", "groups": ["kund-a"]}
+  {"name": "alice",  "token": "${LORALARM_WEB_TOKEN_ALICE}",  "role": "admin"},
+  {"name": "bob", "token": "${LORALARM_WEB_TOKEN_BOB}", "groups": ["kund-a"]}
 ],
 "devices": {
   "ac1f09fffe0000a2": {"name": "sensor3",  "group": "kund-a"},

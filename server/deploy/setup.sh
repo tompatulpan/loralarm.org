@@ -374,7 +374,7 @@ cat <<EOF
      the device "family" in devices.json - spell it exactly.
   3. $CONF/devices.json: replace the example devices with your own.
   4. $CONF/loralarm.env: fill in Pushover/ntfy tokens and web user tokens
-     (LORALARM_TOKEN_*), keep it 640 root:loralarm. DB password is in $SECRETS.
+     (LORALARM_WEB_TOKEN_*), keep it 640 root:loralarm. DB password is in $SECRETS.
   5. Web Push keys, once:  cd $PYDIR && sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
      (paste the LORALARM_VAPID_* lines into loralarm.env)
   6. Gateway: point it at this server (UDP 1700 or MQTT) - preferably over a
@@ -384,6 +384,7 @@ cat <<EOF
   7. HTTPS for the PWA: Cloudflare Tunnel or a reverse proxy in front of port 8080
      (the web app listens on $WEB_HOST; set WEB_HOST=<lan-ip> and re-run if the
      tunnel runs on another host).
-  8. Start the service when 3-5 are done:
+  8. Start the service when 3-5 are done (as root, or prefix with sudo if you
+     use an admin user):
        systemctl start loralarm && journalctl -u loralarm -f
 EOF
