@@ -24,7 +24,16 @@ Den här guiden är under arbete och inte en komplett härdad installation – s
 
 ## Automatisk installation (bash)
 
-De flesta stegen nedan kan köras automatiskt på en ny Ubuntu 24.04/26.04- eller Debian 12/13-värd eller LXC-container:
+De flesta stegen nedan kan köras automatiskt på en ny Ubuntu 24.04/26.04- eller Debian 12/13-värd eller LXC-container.
+
+### Innan du kör skriptet (manuellt)
+
+1. **En ny maskin** – Ubuntu 24.04/26.04 eller Debian 12/13, med internetåtkomst (skriptet behöver apt-källorna, GitHub och PyPI) och root- eller sudo-åtkomst.
+2. **Valfri härdning** – på en maskin du behåller, skapa först en egen administratör med SSH-nycklar (steg 1 nedan). Hoppa över det på en tillfällig LXC som du administrerar från konsolen; skriptet körs som root i båda fallen, och tjänsten kör sedan som den oprivilegierade användaren `loralarm` som skriptet skapar – inte som din administratör och inte som root.
+3. **Två beslut** (standard inom parentes):
+   - `WEB_HOST` – var webbappen lyssnar (`127.0.0.1`, för en Cloudflare Tunnel på samma värd). Kör med `WEB_HOST=<lan-ip>` om tunneln körs på en annan maskin eller du vill ha direkt LAN-åtkomst. Vanlig HTTP är ok på ditt eget betrodda LAN – lägg till HTTPS senare med tunneln i steg 8 när du vill ha push eller åtkomst utifrån; på obetrodda nät, använd tunneln eller VPN från början.
+   - `SKIP_NTFY=1` – utelämna ntfy (standard: ntfy installeras).
+4. **Ha redo till stegen efter skriptet** – enheternas DevEUI/AppKey, ett Pushover-konto med nycklar och domännamnen för HTTPS-tunneln.
 
 ```bash
 sudo apt update && sudo apt install -y git
@@ -32,7 +41,7 @@ sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/lor
 sudo bash /opt/loralarm/loralarm.org/server/deploy/setup.sh
 ```
 
-Skriptet är idempotent (säkert att köra om) och sköter: grundpaket, ChirpStacks och ntfys apt-källor, PostgreSQL-rollen och databasen med genererat lösenord (sparas i `/etc/loralarm/setup-secrets.env`, 600 root), ChirpStacks MQTT/JSON-konfiguration, användaren `loralarm`, Python-venv, konfigureringsmallar i `/etc/loralarm/` och en färdig systemd-enhet. Sätt `SKIP_NTFY=1` för att utelämna ntfy. Två portval att känna till: ChirpStacks webbgränssnitt flyttas till port **8081** (loralarms webbapp använder 8080), och loralarms webbapp lyssnar som standard på `127.0.0.1`, vilket passar en Cloudflare Tunnel på samma värd. Kör med `WEB_HOST=<lan-ip>` om tunneln körs på en annan maskin.
+Skriptet är idempotent (säkert att köra om) och sköter: grundpaket, ChirpStacks och ntfys apt-källor, PostgreSQL-rollen och databasen med genererat lösenord (sparas i `/etc/loralarm/setup-secrets.env`, 600 root), ChirpStacks MQTT/JSON-konfiguration, användaren `loralarm`, Python-venv, konfigureringsmallar i `/etc/loralarm/` och en färdig systemd-enhet. Två portval att känna till: ChirpStacks webbgränssnitt flyttas till port **8081** (loralarms webbapp använder 8080), och loralarms webbapp lyssnar som standard på `127.0.0.1`, vilket passar en Cloudflare Tunnel på samma värd.
 
 Det som kräver dina uppgifter kan inte automatiseras – skriptet skriver ut en checklista i slutet: ChirpStacks adminlösenord, applikation/enhet/profil och codec, din egen `devices.json`, token och VAPID-nycklar, gatewayn och HTTPS-tunneln. De manuella stegen nedan är referensen både för vad skriptet gör och för de delar det inte kan göra. Validerat på en ny Debian 13 LXC-container med nuvarande skript (full installation plus omkörning, 2026-12-20; Ubuntu 24.04/26.04 återstår att testa). Om något fallerar på din plattform är de manuella stegen reservvägen.
 
@@ -290,7 +299,7 @@ Se [Pushover](/pushover/) för appen i telefonen.
 
 ## 8. HTTPS och PWA
 
-Statuspanelen och push i webbläsaren kräver HTTPS. Enklast är en Cloudflare Tunnel mot tjänstens port 8080. Med cloudflared på samma värd kan tjänsten ligga kvar på `127.0.0.1` (standard i `setup.sh`); körs tunneln på en annan maskin, bind tjänsten till serverns LAN-adress med `--web-host <lan-ip>` (aldrig `0.0.0.0`) och peka ingress dit:
+Statuspanelen fungerar över vanlig HTTP på ditt eget LAN; push i webbläsaren och installation på hemskärmen kräver HTTPS. Lägg till tunneln när du vill ha push eller åtkomst utifrån LAN:et – enklast är en Cloudflare Tunnel mot tjänstens port 8080. Med cloudflared på samma värd kan tjänsten ligga kvar på `127.0.0.1` (standard i `setup.sh`); körs tunneln på en annan maskin, bind tjänsten till serverns LAN-adress med `--web-host <lan-ip>` (aldrig `0.0.0.0`) och peka ingress dit:
 
 ```yaml
 # ~/.cloudflared/config.yml

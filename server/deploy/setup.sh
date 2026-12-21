@@ -343,7 +343,7 @@ log "Done - what remains manual"
 SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 cat <<EOF
   1. ChirpStack UI: http://${SERVER_IP:-<server-ip>}:8081 - log in admin/admin and CHANGE the
-     password. Reach the UI via VPN/tunnel or HTTPS, not plain HTTP on a LAN.
+     password. Plain HTTP is fine on your own trusted LAN; use a VPN/tunnel or HTTPS on untrusted networks.
   2. ChirpStack: create tenant -> application -> device-profile -> device (OTAA)
      and paste the payload codec into the device profile. The profile name is
      the device "family" in devices.json - spell it exactly.
