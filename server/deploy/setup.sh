@@ -12,6 +12,9 @@
 #                     WEB_HOST=<ip> to bind the loralarm web app to another
 #                     address (default 127.0.0.1: cloudflared on the same host;
 #                     use the LAN address if the tunnel runs elsewhere),
+#                     GATEWAY_REGION=<region> for the gateway bridge's MQTT
+#                     topic prefix (default eu868; must match your device-
+#                     profile region, e.g. us915_0 for US915),
 #                     REPO_URL / INSTALL_DIR to override the defaults.
 # Ports: ChirpStack UI 8081 (moved off its default 8080), loralarm web app 8080.
 #
@@ -30,6 +33,8 @@ SECRETS=$CONF/setup-secrets.env
 SKIP_NTFY=${SKIP_NTFY:-0}
 WEB_HOST=${WEB_HOST:-127.0.0.1}
 CS_TOML=/etc/chirpstack/chirpstack.toml
+CSGW_TOML=/etc/chirpstack-gateway-bridge/chirpstack-gateway-bridge.toml
+GATEWAY_REGION=${GATEWAY_REGION:-eu868}
 
 log()  { printf '\n== %s ==\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -113,18 +118,23 @@ runuser -u postgres -- psql -d chirpstack -v ON_ERROR_STOP=1 \
 
 # --- 4. ChirpStack configuration ------------------------------------------------
 # Changes from the installation guide: the database DSN (with the generated
-# password), the MQTT integration (JSON on localhost) and the web UI port
-# (8081, because the loralarm web app uses 8080). Edited idempotently;
-# the original file is backed up once as chirpstack.toml.bak-setup.
+# password), the MQTT integration (JSON on localhost), the web UI port
+# (8081, because the loralarm web app uses 8080) and - for the gateway
+# bridge - the region-prefixed MQTT topic templates (GATEWAY_REGION, so the
+# bridge publishes on the topics ChirpStack subscribes to). Edited
+# idempotently; the originals are backed up once as *.bak-setup.
 # Installed here, after the database exists, so the package never starts
 # against a missing database.
-log "Installing and configuring ChirpStack ($CS_TOML)"
+log "Installing and configuring ChirpStack ($CS_TOML) and the gateway bridge"
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
     chirpstack chirpstack-gateway-bridge
 if [ ! -f "$CS_TOML.bak-setup" ]; then
     cp "$CS_TOML" "$CS_TOML.bak-setup"
 fi
-python3 - "$CS_TOML" "$CHIRPSTACK_DB_PASSWORD" <<'PY'
+if [ ! -f "$CSGW_TOML.bak-setup" ]; then
+    cp "$CSGW_TOML" "$CSGW_TOML.bak-setup"
+fi
+python3 - "$CS_TOML" "$CHIRPSTACK_DB_PASSWORD" "$CSGW_TOML" "$GATEWAY_REGION" <<'PY'
 import re
 import sys
 
@@ -204,6 +214,21 @@ set_key("api", "bind", '"0.0.0.0:8081"')
 with open(path, "w") as f:
     f.writelines(lines)
 print("   chirpstack.toml updated: postgresql dsn, integration.mqtt (json=true), api bind :8081")
+
+# Gateway bridge: publish on the region-prefixed topics ChirpStack
+# subscribes to (<region>/gateway/...). The stock templates have no prefix,
+# so without this the gateway's frames never reach ChirpStack.
+path = sys.argv[3]
+region = sys.argv[4]
+with open(path) as f:
+    lines = f.readlines()
+set_key("integration.mqtt", "event_topic_template",
+        '"' + region + '/gateway/{{ .GatewayID }}/event/{{ .EventType }}"')
+set_key("integration.mqtt", "command_topic_template",
+        '"' + region + '/gateway/{{ .GatewayID }}/command/#"')
+with open(path, "w") as f:
+    f.writelines(lines)
+print(f"   chirpstack-gateway-bridge.toml updated: MQTT topic prefix {region}/ (GATEWAY_REGION)")
 PY
 
 # --- 5. ntfy ---------------------------------------------------------------------
@@ -249,7 +274,7 @@ fi
 log "Enabling Mosquitto, Redis, PostgreSQL and ChirpStack"
 systemctl enable --now mosquitto redis-server postgresql chirpstack chirpstack-gateway-bridge
 # enable --now does not restart a running service: pick up the config edited above.
-systemctl restart chirpstack
+systemctl restart chirpstack chirpstack-gateway-bridge
 
 # --- 7. loralarm service user and code ---------------------------------------------
 log "Setting up the loralarm service"
@@ -353,7 +378,9 @@ cat <<EOF
   5. Web Push keys, once:  cd $PYDIR && sudo -u loralarm .venv/bin/python3 -m loralarm.vapid
      (paste the LORALARM_VAPID_* lines into loralarm.env)
   6. Gateway: point it at this server (UDP 1700 or MQTT) - preferably over a
-     VPN tunnel, see the security section of the installation guide.
+     VPN tunnel, see the security section of the installation guide. The bridge's
+     MQTT topic prefix is $GATEWAY_REGION - it must match your device-profile
+     region (re-run with GATEWAY_REGION=<region> to change it).
   7. HTTPS for the PWA: Cloudflare Tunnel or a reverse proxy in front of port 8080
      (the web app listens on $WEB_HOST; set WEB_HOST=<lan-ip> and re-run if the
      tunnel runs on another host).

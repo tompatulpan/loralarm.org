@@ -30,8 +30,9 @@ De flesta stegen nedan kan köras automatiskt på en ny Ubuntu 24.04/26.04- elle
 
 1. **En ny maskin** – Ubuntu 24.04/26.04 eller Debian 12/13, med internetåtkomst (skriptet behöver apt-källorna, GitHub och PyPI) och root- eller sudo-åtkomst.
 2. **Valfri härdning** – på en maskin du behåller, skapa först en egen administratör med SSH-nycklar (steg 1 nedan). Hoppa över det på en tillfällig LXC som du administrerar från konsolen; skriptet körs som root i båda fallen, och tjänsten kör sedan som den oprivilegierade användaren `loralarm` som skriptet skapar – inte som din administratör och inte som root.
-3. **Två beslut** (standard inom parentes):
+3. **Tre beslut** (standard inom parentes):
    - `WEB_HOST` – var webbappen lyssnar (`127.0.0.1`, för en Cloudflare Tunnel på samma värd). Kör med `WEB_HOST=<lan-ip>` om tunneln körs på en annan maskin eller du vill ha direkt LAN-åtkomst. Vanlig HTTP är ok på ditt eget betrodda LAN – lägg till HTTPS senare med tunneln i steg 8 när du vill ha push eller åtkomst utifrån; på obetrodda nät, använd tunneln eller VPN från början.
+   - `GATEWAY_REGION` – regionsprefixet för gateway-bryggans MQTT-ämnen (`eu868`). Det måste matcha dina enhetsprofilers region (t.ex. `us915_0` för US915); gatewayns paket når bara ChirpStack när prefixen matchar.
    - `SKIP_NTFY=1` – utelämna ntfy (standard: ntfy installeras).
 4. **Ha redo till stegen efter skriptet** – enheternas DevEUI/AppKey, ett Pushover-konto med nycklar och domännamnen för HTTPS-tunneln.
 
@@ -41,7 +42,7 @@ sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/lor
 sudo bash /opt/loralarm/loralarm.org/server/deploy/setup.sh
 ```
 
-Skriptet är idempotent (säkert att köra om) och sköter: grundpaket, ChirpStacks och ntfys apt-källor, PostgreSQL-rollen och databasen med genererat lösenord (sparas i `/etc/loralarm/setup-secrets.env`, 600 root), ChirpStacks MQTT/JSON-konfiguration, användaren `loralarm`, Python-venv, konfigureringsmallar i `/etc/loralarm/` och en färdig systemd-enhet. Två portval att känna till: ChirpStacks webbgränssnitt flyttas till port **8081** (loralarms webbapp använder 8080), och loralarms webbapp lyssnar som standard på `127.0.0.1`, vilket passar en Cloudflare Tunnel på samma värd.
+Skriptet är idempotent (säkert att köra om) och sköter: grundpaket, ChirpStacks och ntfys apt-källor, PostgreSQL-rollen och databasen med genererat lösenord (sparas i `/etc/loralarm/setup-secrets.env`, 600 root), ChirpStacks MQTT/JSON-konfiguration, gateway-bryggans regionsprefixade MQTT-ämnen (`GATEWAY_REGION`, standard `eu868` – måste matcha dina enhetsprofilers region), användaren `loralarm`, Python-venv, konfigureringsmallar i `/etc/loralarm/` och en färdig systemd-enhet. Två portval att känna till: ChirpStacks webbgränssnitt flyttas till port **8081** (loralarms webbapp använder 8080), och loralarms webbapp lyssnar som standard på `127.0.0.1`, vilket passar en Cloudflare Tunnel på samma värd.
 
 Det som kräver dina uppgifter kan inte automatiseras – skriptet skriver ut en checklista i slutet: ChirpStacks adminlösenord, applikation/enhet/profil och codec, din egen `devices.json`, token och VAPID-nycklar, gatewayn och HTTPS-tunneln. De manuella stegen nedan är referensen både för vad skriptet gör och för de delar det inte kan göra. Validerat på en ny Debian 13 LXC-container med nuvarande skript (full installation plus omkörning, 2026-12-20; Ubuntu 24.04/26.04 återstår att testa). Om något fallerar på din plattform är de manuella stegen reservvägen.
 
@@ -145,7 +146,7 @@ Två vanliga uppsättningar:
   command_topic_template = "eu868/gateway/{{ .GatewayID }}/command/#"
 ```
 
-Ställ in gatewayn på serverns IP-adress och port 1700 (Semtech UDP packet forwarder).
+Ställ in gatewayn på serverns IP-adress och port 1700 (Semtech UDP packet forwarder). (`setup.sh` sätter ämnesmallarna ovan automatiskt från `GATEWAY_REGION`, standard `eu868`.)
 
 **B. Gatewayn kör MQTT-forwarder själv** (t.ex. en gateway med ChirpStack Gateway OS): peka den mot serverns Mosquitto med samma `eu868/gateway/#`-topics. Mosquitto 2 tar som standard bara emot lokala anslutningar, så ge gatewayn en egen lyssnare med inloggning, helst på VPN-adressen (behåll den lokala lyssnaren öppen för ChirpStack och loralarm-tjänsten):
 

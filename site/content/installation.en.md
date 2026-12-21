@@ -30,8 +30,9 @@ Most of the steps below can be run automatically on a fresh Ubuntu 24.04/26.04 o
 
 1. **A fresh machine** — Ubuntu 24.04/26.04 or Debian 12/13, with internet access (the script needs the apt repositories, GitHub and PyPI) and root or sudo access.
 2. **Optional hardening** — on a machine you keep, create your own admin user with SSH keys first (step 1 below). Skip it on a throwaway LXC administered from the console; the script runs as root either way, and the service itself runs as the unprivileged `loralarm` user the script creates — not as your admin user and not as root.
-3. **Two decisions** (defaults in parentheses):
+3. **Three decisions** (defaults in parentheses):
    - `WEB_HOST` — where the web app listens (`127.0.0.1`, for a Cloudflare Tunnel on the same host). Run with `WEB_HOST=<lan-ip>` if the tunnel runs on another machine or you want direct LAN access. Plain HTTP is fine on your own trusted LAN — add HTTPS later with the tunnel in step 8 when you want push or access from outside; on untrusted networks, use the tunnel or a VPN from the start.
+   - `GATEWAY_REGION` — the region prefix for the gateway bridge's MQTT topics (`eu868`). It must match your device profiles' region (e.g. `us915_0` for US915); the gateway's frames only reach ChirpStack when the prefixes match.
    - `SKIP_NTFY=1` — leave ntfy out (default: ntfy is installed).
 4. **Have ready for the steps after the script** — your devices' DevEUI/AppKey, a Pushover account with keys, and the domain names for the HTTPS tunnel.
 
@@ -41,7 +42,7 @@ sudo git clone https://github.com/tompatulpan/loralarm.org.git /opt/loralarm/lor
 sudo bash /opt/loralarm/loralarm.org/server/deploy/setup.sh
 ```
 
-The script is idempotent (safe to re-run) and takes care of: base packages, the ChirpStack and ntfy apt repositories, the PostgreSQL role and database with a generated password (kept in `/etc/loralarm/setup-secrets.env`, 600 root), the ChirpStack MQTT/JSON configuration, the `loralarm` user, the Python venv, config placeholders in `/etc/loralarm/` and a ready systemd unit. Two port choices to know about: the ChirpStack web UI is moved to port **8081** (the loralarm web app uses 8080), and the loralarm web app listens on `127.0.0.1` by default, which suits a Cloudflare Tunnel on the same host.
+The script is idempotent (safe to re-run) and takes care of: base packages, the ChirpStack and ntfy apt repositories, the PostgreSQL role and database with a generated password (kept in `/etc/loralarm/setup-secrets.env`, 600 root), the ChirpStack MQTT/JSON configuration, the gateway bridge's region-prefixed MQTT topics (`GATEWAY_REGION`, default `eu868` — must match your device-profile region), the `loralarm` user, the Python venv, config placeholders in `/etc/loralarm/` and a ready systemd unit. Two port choices to know about: the ChirpStack web UI is moved to port **8081** (the loralarm web app uses 8080), and the loralarm web app listens on `127.0.0.1` by default, which suits a Cloudflare Tunnel on the same host.
 
 The parts that need your input cannot be automated — the script prints a checklist at the end: the ChirpStack admin password, application/device/profile and codec, your own `devices.json`, tokens and VAPID keys, the gateway and the HTTPS tunnel. The manual steps below remain the reference both for what the script does and for the parts it cannot do. Validated on a fresh Debian 13 LXC container with the current script (full install plus idempotent re-run, 2026-12-20; Ubuntu 24.04/26.04 still untested). If anything fails on your platform, the manual steps are the fallback.
 
@@ -145,7 +146,7 @@ Two common setups:
   command_topic_template = "eu868/gateway/{{ .GatewayID }}/command/#"
 ```
 
-Configure the gateway to forward to the server's IP address on port 1700 (Semtech UDP packet forwarder).
+Configure the gateway to forward to the server's IP address on port 1700 (Semtech UDP packet forwarder). (`setup.sh` sets the topic templates above automatically from `GATEWAY_REGION`, default `eu868`.)
 
 **B. The gateway runs the MQTT forwarder itself** (e.g. a gateway running ChirpStack Gateway OS): point it at the server's Mosquitto, using the same `eu868/gateway/#` topics. Mosquitto 2 only accepts local connections by default, so give the gateway its own authenticated listener, preferably on the VPN address (keep the local listener open for ChirpStack and the loralarm service):
 
